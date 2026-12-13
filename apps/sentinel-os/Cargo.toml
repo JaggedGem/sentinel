@@ -3,4 +3,9 @@ name = "sentinel-os"
 version.workspace = true
 edition.workspace = true
 
+[[bin]]
+name = "sentinel-os"
+test = false
+bench = false
+
 [dependencies]

@@ -1,7 +1,11 @@
+[build]
+target = "aarch64-unknown-none-softfloat"
+
 [target.aarch64-unknown-none-softfloat]
 rustflags = [
-    "-C", "target-cpu=cortex-a53",
+  "-C", "target-cpu=cortex-a53",
 ]
+runner = ["qemu-system-aarch64", "-machine", "virt", "-cpu", "cortex-a53", "-nographic", "-kernel"]
 
 [alias]
 os-build = "build -p sentinel-os --target aarch64-unknown-none-softfloat"
