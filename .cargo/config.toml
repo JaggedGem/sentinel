@@ -1,0 +1,9 @@
+[target.aarch64-unknown-none-softfloat]
+rustflags = [
+    "-C", "target-cpu=cortex-a53",
+]
+
+[alias]
+os-build = "build -p sentinel-os --target aarch64-unknown-none-softfloat"
+os-check = "check -p sentinel-os --target aarch64-unknown-none-softfloat"
+os-release = "build -p sentinel-os --target aarch64-unknown-none-softfloat --release"

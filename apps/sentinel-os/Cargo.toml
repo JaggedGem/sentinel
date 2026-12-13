@@ -1,0 +1,6 @@
+[package]
+name = "sentinel-os"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
