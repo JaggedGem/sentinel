@@ -4,12 +4,14 @@
 mod console;
 mod drivers;
 mod platform;
+mod shell;
 
 use core::arch::global_asm;
 use core::panic::PanicInfo;
 use drivers::uart;
 
 use crate::console::read_line;
+use crate::shell::cmd;
 
 global_asm!(include_str!("arch/aarch64/boot.s"));
 
@@ -20,18 +22,17 @@ pub extern "C" fn kernel_main() -> ! {
   println!("SentinelOS");
   println!("Platform: {}", platform::NAME);
   println!("UART: {:#010x}", platform::UART_BASE);
-  println!("Kernel version: {}", env!("CARGO_PKG_VERSION"));
+  println!("Kernel version: {}\n\n", env!("CARGO_PKG_VERSION"));
 
   loop {
+    print!("sentinel> ");
     let mut buf = [0u8; 128];
 
     let written = read_line(&mut buf);
 
-    println!("Received user input: ");
+    let slice: &[u8] = &buf[..written];
 
-    for char in buf.iter().take(written) {
-      print!("{}", *char as char)
-    }
+    cmd(slice);
 
     println!()
   }
