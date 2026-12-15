@@ -7,6 +7,7 @@ SECTIONS
 
   .text : {
     KEEP(*(.text.boot))
+    KEEP(*(.text.exceptions))
     *(.text .text.*)
   }
 

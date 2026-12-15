@@ -1,3 +1,2 @@
-mod cpu;
-
-pub use cpu::current_el;
+pub mod cpu;
+pub mod exceptions;

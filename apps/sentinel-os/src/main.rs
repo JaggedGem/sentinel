@@ -11,13 +11,16 @@ use core::arch::global_asm;
 use core::panic::PanicInfo;
 use drivers::uart;
 
-use crate::console::read_line;
-use crate::shell::cmd;
+use crate::arch::aarch64::{cpu, exceptions};
 
 global_asm!(include_str!("arch/aarch64/boot.s"));
 
 #[unsafe(no_mangle)]
 pub extern "C" fn kernel_main() -> ! {
+  unsafe {
+    exceptions::init();
+  }
+
   uart::init();
 
   println!("SentinelOS");
@@ -25,18 +28,9 @@ pub extern "C" fn kernel_main() -> ! {
   println!("UART: {:#010x}", platform::UART_BASE);
   println!("Kernel version: {}\n\n", env!("CARGO_PKG_VERSION"));
 
-  loop {
-    print!("sentinel> ");
-    let mut buf = [0u8; 128];
+  shell::run();
 
-    let written = read_line(&mut buf);
-
-    let slice: &[u8] = &buf[..written];
-
-    cmd(slice);
-
-    println!()
-  }
+  cpu::halt()
 }
 
 #[panic_handler]

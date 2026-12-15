@@ -5,7 +5,7 @@ use core::{
 
 use crate::platform::{self, UART_BASE, UART_CLOCK_HZ};
 
-const UARTDR: usize = UART_BASE + 0x00;
+const UARTDR: usize = UART_BASE;
 const UARTFR: usize = UART_BASE + 0x18;
 const UARTIBRD: usize = UART_BASE + 0x24;
 const UARTFBRD: usize = UART_BASE + 0x28;
