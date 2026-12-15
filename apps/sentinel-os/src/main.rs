@@ -1,11 +1,15 @@
 #![no_std]
 #![no_main]
 
+mod console;
+mod drivers;
 mod platform;
-mod uart;
 
 use core::arch::global_asm;
 use core::panic::PanicInfo;
+use drivers::uart;
+
+use crate::console::read_line;
 
 global_asm!(include_str!("arch/aarch64/boot.s"));
 
@@ -19,7 +23,17 @@ pub extern "C" fn kernel_main() -> ! {
   println!("Kernel version: {}", env!("CARGO_PKG_VERSION"));
 
   loop {
-    core::hint::spin_loop();
+    let mut buf = [0u8; 128];
+
+    let written = read_line(&mut buf);
+
+    println!("Received user input: ");
+
+    for char in buf.iter().take(written) {
+      print!("{}", *char as char)
+    }
+
+    println!()
   }
 }
 

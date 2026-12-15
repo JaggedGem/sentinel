@@ -15,6 +15,7 @@ const UARTIMSC: usize = UART_BASE + 0x38;
 const UARTICR: usize = UART_BASE + 0x44;
 
 const FR_TXFF: u32 = 1 << 5;
+const FR_RXFE: u32 = 1 << 4;
 
 const BAUD_RATE: u32 = 115_200;
 
@@ -110,4 +111,24 @@ macro_rules! println {
       core::format_args!($($arg)*)
     )
   };
+}
+
+pub fn try_read_byte() -> Option<u8> {
+  unsafe {
+    if read_volatile(UARTFR as *const u32) & FR_RXFE != 0 {
+      return None;
+    }
+
+    Some((read_volatile(UARTDR as *const u32) & 0xFF) as u8)
+  }
+}
+
+pub fn read_byte() -> u8 {
+  loop {
+    if let Some(byte) = try_read_byte() {
+      return byte;
+    }
+
+    core::hint::spin_loop();
+  }
 }
