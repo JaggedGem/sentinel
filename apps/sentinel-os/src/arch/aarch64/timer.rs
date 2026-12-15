@@ -1,7 +1,9 @@
 use core::arch::asm;
 
+#[cfg(feature = "qemu-virt")]
 const ENABLE: u64 = 1 << 0;
 const IMASK: u64 = 1 << 1;
+#[cfg(feature = "qemu-virt")]
 const ISTATUS: u64 = 1 << 2;
 
 #[inline]
@@ -35,6 +37,7 @@ pub fn counter() -> u64 {
   value
 }
 
+#[cfg(feature = "qemu-virt")]
 #[inline]
 pub fn set_compare_value(value: u64) {
   unsafe {
@@ -47,6 +50,7 @@ pub fn set_compare_value(value: u64) {
   }
 }
 
+#[cfg(feature = "qemu-virt")]
 #[inline]
 fn read_control() -> u64 {
   let value: u64;
@@ -55,7 +59,7 @@ fn read_control() -> u64 {
     asm!(
         "mrs {value}, CNTP_CTL_EL0",
         value = out(reg) value,
-        options(nomem, nostack, preserves_flags),
+        options(nostack, preserves_flags),
     );
   }
 
@@ -74,6 +78,7 @@ fn write_control(value: u64) {
   }
 }
 
+#[cfg(feature = "qemu-virt")]
 pub fn enable(interrupt_enabled: bool) {
   let mut control = ENABLE;
 
@@ -88,6 +93,7 @@ pub fn disable() {
   write_control(IMASK);
 }
 
+#[cfg(feature = "qemu-virt")]
 pub fn is_expired() -> bool {
   let control = read_control();
 

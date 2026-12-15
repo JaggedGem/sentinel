@@ -1,6 +1,11 @@
 .section .text.exceptions, "ax", %progbits
 
+// ============================================================
+// Exception vector macro
+// ============================================================
+
 .macro vector_entry number
+.Lvector\@:
   sub sp, sp, #288
 
   // Preserve x0 and x1 before using them.
@@ -11,9 +16,14 @@
 
   b exception_entry
 
-  // Pad the entry to 128 bytes.
-  .balign 128
+  // Each vector occupies 128 bytes.
+  .space 128 - (. - .Lvector\@)
 .endm
+
+
+// ============================================================
+// Exception vector table
+// ============================================================
 
 .balign 2048
 .global __exception_vectors
@@ -48,8 +58,11 @@ __exception_vectors:
 .size __exception_vectors, . - __exception_vectors
 
 
-// Common exception entry point.
+// ============================================================
+// Common exception entry
+// ============================================================
 
+.p2align 2
 .type exception_entry, %function
 
 exception_entry:
@@ -84,17 +97,83 @@ exception_entry:
   mrs x2, FAR_EL1
   stp x1, x2, [sp, #272]
 
+  // Extract the exception category from the vector ID.
+  //
+  // 0 = Synchronous
+  // 1 = IRQ
+  // 2 = FIQ
+  // 3 = SError
+  and x1, x0, #3
+
+  // Dispatch IRQ exceptions separately.
+  cmp x1, #1
+  b.eq .Lhandle_irq
+
   // Pass a pointer to the exception context.
   mov x0, sp
 
-  // Invoke the Rust exception handler.
+  // Invoke the Rust fatal exception handler.
   bl exception_handler
 
-  // The handler must never return in this phase.
+  // Fatal exception handlers must not return.
+  // Halt defensively if one does.
   msr DAIFSet, #0xf
 
-1:
+.Lhalt:
   wfe
-  b 1b
+  b .Lhalt
+
+.Lhandle_irq:
+
+  // Invoke the Rust IRQ dispatcher.
+  mov x0, sp
+  bl irq_handler
+
+  // Resume the interrupted execution.
+  b exception_return
 
 .size exception_entry, . - exception_entry
+
+
+// ============================================================
+// Common exception return
+// ============================================================
+
+.p2align 2
+.type exception_return, %function
+
+exception_return:
+
+  // Restore the exception return address and processor state.
+  ldr x0, [sp, #264]
+  ldr x1, [sp, #272]
+
+  msr ELR_EL1, x0
+  msr SPSR_EL1, x1
+
+  // Restore general-purpose registers.
+  ldp x0,  x1,  [sp, #0]
+  ldp x2,  x3,  [sp, #16]
+  ldp x4,  x5,  [sp, #32]
+  ldp x6,  x7,  [sp, #48]
+  ldp x8,  x9,  [sp, #64]
+  ldp x10, x11, [sp, #80]
+  ldp x12, x13, [sp, #96]
+  ldp x14, x15, [sp, #112]
+  ldp x16, x17, [sp, #128]
+  ldp x18, x19, [sp, #144]
+  ldp x20, x21, [sp, #160]
+  ldp x22, x23, [sp, #176]
+  ldp x24, x25, [sp, #192]
+  ldp x26, x27, [sp, #208]
+  ldp x28, x29, [sp, #224]
+
+  ldr x30, [sp, #240]
+
+  // Release the exception context.
+  add sp, sp, #288
+
+  // Return to the interrupted execution context.
+  eret
+
+.size exception_return, . - exception_return

@@ -1,7 +1,12 @@
+#[cfg(feature = "qemu-virt")]
+pub mod alarm;
+
 use core::hint::spin_loop;
 use core::time::Duration;
 
 use crate::arch::aarch64::timer;
+#[cfg(feature = "qemu-virt")]
+use crate::sync::wait::{assert_can_wait, wait_for};
 
 const NANOS_PER_SECOND: u128 = 1_000_000_000;
 
@@ -42,11 +47,19 @@ impl Clock {
   }
 
   pub fn duration_to_ticks(&self, duration: Duration) -> u64 {
-    let ticks = (duration.as_nanos() * self.frequency as u128).div_ceil(NANOS_PER_SECOND);
+    let ticks = duration
+      .as_nanos()
+      .checked_mul(u128::from(self.frequency))
+      .expect("Duration too large")
+      .div_ceil(NANOS_PER_SECOND);
 
     u64::try_from(ticks).expect("Duration too large")
   }
 
+  #[cfg_attr(
+    feature = "qemu-virt",
+    allow(dead_code, reason = "available for hardware delays")
+  )]
   pub fn delay(&self, duration: Duration) {
     let start = timer::counter();
     let ticks = self.duration_to_ticks(duration);
@@ -56,6 +69,23 @@ impl Clock {
     }
   }
 
+  pub fn sleep(&self, duration: Duration) {
+    if duration.is_zero() {
+      return;
+    }
+
+    #[cfg(feature = "qemu-virt")]
+    {
+      assert_can_wait();
+      alarm::arm(self.deadline_after(duration));
+      wait_for(|| alarm::has_fired().then_some(()));
+    }
+
+    #[cfg(feature = "rpi3")]
+    self.delay(duration);
+  }
+
+  #[cfg(feature = "qemu-virt")]
   pub fn deadline_after(&self, duration: Duration) -> u64 {
     timer::counter()
       .checked_add(self.duration_to_ticks(duration))

@@ -4,27 +4,41 @@
 mod arch;
 mod console;
 mod drivers;
+#[cfg(feature = "qemu-virt")]
+mod interrupts;
 mod platform;
 mod shell;
+#[cfg(feature = "qemu-virt")]
+mod sync;
 mod time;
 
 use core::arch::global_asm;
 use core::panic::PanicInfo;
 use drivers::uart;
 
-use crate::{arch::aarch64::exceptions, shell::Shell, time::Clock};
+use crate::{
+  arch::aarch64::{exceptions, timer},
+  shell::Shell,
+  time::Clock,
+};
 
 global_asm!(include_str!("arch/aarch64/boot.s"));
 
 #[unsafe(no_mangle)]
 pub extern "C" fn kernel_main() -> ! {
+  exceptions::disable_irq();
+  uart::init();
+
   unsafe {
     exceptions::init();
   }
 
-  uart::init();
-
   let clock = Clock::new();
+
+  timer::disable();
+
+  #[cfg(feature = "qemu-virt")]
+  init_interrupts();
 
   println!("SentinelOS");
   println!("Platform: {}", platform::NAME);
@@ -35,6 +49,31 @@ pub extern "C" fn kernel_main() -> ! {
   let shell = Shell::new(&clock);
 
   shell.run();
+}
+
+#[cfg(feature = "qemu-virt")]
+fn init_interrupts() {
+  use crate::{
+    arch::aarch64::cpu::data_sync_barrier,
+    drivers::gic::{self, PHYSICAL_TIMER_IRQ, UART_IRQ},
+    time::alarm,
+  };
+
+  gic::init();
+  alarm::cancel();
+  alarm::reset_notification();
+
+  gic::target_cpu0(UART_IRQ);
+  for id in [PHYSICAL_TIMER_IRQ, UART_IRQ] {
+    gic::set_priority(id, 0x80);
+    gic::set_trigger(id, false);
+    gic::enable_interrupt(id);
+  }
+
+  uart::enable_rx_interrupts();
+  data_sync_barrier();
+  // SAFETY: Interrupt sources and vectors are ready, and no critical section is active.
+  unsafe { exceptions::enable_irq() };
 }
 
 #[panic_handler]

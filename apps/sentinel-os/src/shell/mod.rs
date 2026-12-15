@@ -74,6 +74,15 @@ impl<'a> Shell<'a> {
         args.finish()?;
         self.uptime();
       }
+      #[cfg(feature = "qemu-virt")]
+      "uart" => {
+        args.finish()?;
+        let stats = crate::drivers::uart::rx_stats();
+        println!(
+          "UART RX: {} dropped, {} invalid, {} overrun events",
+          stats.dropped_bytes, stats.invalid_bytes, stats.overrun_events
+        );
+      }
       _ => self.not_found(command.as_bytes()),
     }
 
@@ -113,16 +122,16 @@ impl<'a> Shell<'a> {
       return Err(CommandError::OutOfRange("duration"));
     }
 
-    self.clock.delay(Duration::from_millis(millis));
+    self.clock.sleep(Duration::from_millis(millis));
 
     Ok(())
   }
 
   fn help(&self) {
-    println!(
-      "Available commands: help, cpu, fault, uptime, sleep {}",
-      "{millis}"
-    );
+    print!("Available commands: help, cpu, fault, uptime, sleep {{millis}}");
+    #[cfg(feature = "qemu-virt")]
+    print!(", uart");
+    println!();
   }
 
   fn cpu(&self) {

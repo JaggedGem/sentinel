@@ -8,9 +8,9 @@ rustflags = [
 
 runner = [
   "qemu-system-aarch64",
-  "-machine", "virt",
+  "-machine", "virt,gic-version=2,secure=off",
   "-cpu", "cortex-a53",
-  "-smp", "4",
+  "-smp", "1",
   "-m", "128M",
   "-nographic",
   "-kernel",

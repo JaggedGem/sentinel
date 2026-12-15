@@ -38,8 +38,65 @@ extern "C" fn exception_handler(context: &ExceptionContext) -> ! {
   }
 }
 
+#[cfg(feature = "rpi3")]
+#[unsafe(no_mangle)]
+extern "C" fn irq_handler(context: &ExceptionContext) -> ! {
+  exception_handler(context)
+}
+
 fn handle_synchronous(ctx: &ExceptionContext) -> ! {
   fatal_exception("Synchronous exception", ctx)
+}
+
+// The IRQ mask instructions are compiler memory barriers. ISB makes the
+// PSTATE change effective before subsequent instructions execute.
+/// # Safety
+/// There must be no active IRQ-masked critical section on this CPU.
+#[cfg(feature = "qemu-virt")]
+#[inline]
+pub unsafe fn enable_irq() {
+  unsafe {
+    asm!("msr daifclr, #2", "isb", options(nostack, preserves_flags));
+  }
+}
+
+#[inline]
+pub fn disable_irq() {
+  unsafe {
+    asm!("msr daifset, #2", "isb", options(nostack, preserves_flags));
+  }
+}
+
+#[cfg(feature = "qemu-virt")]
+#[inline]
+pub fn irq_is_masked() -> bool {
+  let daif: u64;
+
+  unsafe {
+    asm!("mrs {daif}, daif", daif = out(reg) daif, options(nostack, preserves_flags));
+  }
+
+  daif & (1 << 7) != 0
+}
+
+#[cfg(feature = "qemu-virt")]
+#[inline]
+pub fn save_and_disable_irq() -> bool {
+  let was_masked = irq_is_masked();
+  disable_irq();
+  was_masked
+}
+
+#[cfg(feature = "qemu-virt")]
+#[inline]
+/// # Safety
+/// The supplied mask must be the saved mask for the IRQ-masked scope being left.
+pub unsafe fn restore_irq_mask(was_masked: bool) {
+  if was_masked {
+    disable_irq();
+  } else {
+    unsafe { enable_irq() };
+  }
 }
 
 fn handle_irq(ctx: &ExceptionContext) -> ! {
@@ -115,9 +172,10 @@ pub struct ExceptionContext {
 }
 
 const _: () = {
-  use core::mem::{offset_of, size_of};
+  use core::mem::{align_of, offset_of, size_of};
 
   assert!(size_of::<ExceptionContext>() == 288);
+  assert!(align_of::<ExceptionContext>() == 16);
 
   assert!(offset_of!(ExceptionContext, registers) == 0);
   assert!(offset_of!(ExceptionContext, vector) == 248);

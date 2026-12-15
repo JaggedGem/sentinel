@@ -45,3 +45,19 @@ pub fn mask_exceptions() {
     );
   }
 }
+
+#[cfg(feature = "qemu-virt")]
+#[inline]
+pub fn data_sync_barrier() {
+  unsafe {
+    asm!("dsb sy", options(nostack, preserves_flags));
+  }
+}
+
+#[cfg(feature = "qemu-virt")]
+#[inline]
+pub fn wait_for_interrupt() {
+  unsafe {
+    asm!("dsb sy", "wfi", options(nostack, preserves_flags));
+  }
+}
