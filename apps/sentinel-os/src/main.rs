@@ -6,12 +6,13 @@ mod console;
 mod drivers;
 mod platform;
 mod shell;
+mod time;
 
 use core::arch::global_asm;
 use core::panic::PanicInfo;
 use drivers::uart;
 
-use crate::arch::aarch64::{cpu, exceptions};
+use crate::{arch::aarch64::exceptions, shell::Shell, time::Clock};
 
 global_asm!(include_str!("arch/aarch64/boot.s"));
 
@@ -23,14 +24,17 @@ pub extern "C" fn kernel_main() -> ! {
 
   uart::init();
 
+  let clock = Clock::new();
+
   println!("SentinelOS");
   println!("Platform: {}", platform::NAME);
   println!("UART: {:#010x}", platform::UART_BASE);
   println!("Kernel version: {}\n\n", env!("CARGO_PKG_VERSION"));
+  println!("Timer frequency: {} Hz", clock.frequency());
 
-  shell::run();
+  let shell = Shell::new(&clock);
 
-  cpu::halt()
+  shell.run();
 }
 
 #[panic_handler]

@@ -90,6 +90,11 @@ _start:
   adr x0, .Linit_el1
   msr elr_el2, x0
 
+  // Allow EL1 access to the physical counter and timer.
+  mrs x0, CNTHCTL_EL2
+  orr x0, x0, #3
+  msr CNTHCTL_EL2, x0
+
   isb
   eret
 

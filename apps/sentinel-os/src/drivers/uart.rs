@@ -113,6 +113,16 @@ macro_rules! println {
   };
 }
 
+#[macro_export]
+macro_rules! format {
+    ($arg:tt) => {
+      $crate::format!(
+      "{}\n",
+      core::format_args!($($arg)*)
+    )
+    };
+}
+
 pub fn try_read_byte() -> Option<u8> {
   unsafe {
     if read_volatile(UARTFR as *const u32) & FR_RXFE != 0 {
