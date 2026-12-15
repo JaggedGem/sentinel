@@ -3,7 +3,7 @@ use core::{
   ptr::{read_volatile, write_volatile},
 };
 
-const UART_BASE: usize = 0x0900_0000;
+use crate::platform::{self, UART_BASE, UART_CLOCK_HZ};
 
 const UARTDR: usize = UART_BASE + 0x00;
 const UARTFR: usize = UART_BASE + 0x18;
@@ -16,24 +16,39 @@ const UARTICR: usize = UART_BASE + 0x44;
 
 const FR_TXFF: u32 = 1 << 5;
 
+const BAUD_RATE: u32 = 115_200;
+
+const BAUD_DIVISOR: u32 = (UART_CLOCK_HZ * 4 + BAUD_RATE / 2) / BAUD_RATE;
+
+const INTEGER_DIVISOR: u32 = BAUD_DIVISOR / 64;
+const FRACTIONAL_DIVISOR: u32 = BAUD_DIVISOR % 64;
+
 pub fn init() {
   unsafe {
-    // Disable UART during configuration.
+    // Disable UART.
     write_volatile(UARTCR as *mut u32, 0);
+
+    // Wait for any ongoing transmission to finish.
+    while read_volatile(UARTFR as *const u32) & (1 << 3) != 0 {
+      core::hint::spin_loop();
+    }
+
+    // Configure platform-specific GPIO pins.
+    platform::init_uart_pins();
 
     // Disable and clear interrupts.
     write_volatile(UARTIMSC as *mut u32, 0);
     write_volatile(UARTICR as *mut u32, 0x7FF);
 
-    // 115200 baud with a 24 MHz input clock.
-    write_volatile(UARTIBRD as *mut u32, 13);
-    write_volatile(UARTFBRD as *mut u32, 1);
+    // Configure baud rate.
+    write_volatile(UARTIBRD as *mut u32, INTEGER_DIVISOR);
 
-    // 8 data bits, FIFO enabled, no parity,
-    // one stop bit.
+    write_volatile(UARTFBRD as *mut u32, FRACTIONAL_DIVISOR);
+
+    // 8N1, FIFO enabled.
     write_volatile(UARTLCR_H as *mut u32, (0b11 << 5) | (1 << 4));
 
-    // Enable UART, transmitter and receiver.
+    // Enable UART, TX and RX.
     write_volatile(UARTCR as *mut u32, (1 << 0) | (1 << 8) | (1 << 9));
   }
 }

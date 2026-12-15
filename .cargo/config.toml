@@ -3,11 +3,26 @@ target = "aarch64-unknown-none-softfloat"
 
 [target.aarch64-unknown-none-softfloat]
 rustflags = [
-  "-C", "target-cpu=cortex-a53",
+    "-C", "target-cpu=cortex-a53",
 ]
-runner = ["qemu-system-aarch64", "-machine", "virt", "-cpu", "cortex-a53", "-nographic", "-kernel"]
+
+runner = [
+  "qemu-system-aarch64",
+  "-machine", "virt",
+  "-cpu", "cortex-a53",
+  "-smp", "4",
+  "-m", "128M",
+  "-nographic",
+  "-kernel",
+]
 
 [alias]
-os-build = "build -p sentinel-os --target aarch64-unknown-none-softfloat"
-os-check = "check -p sentinel-os --target aarch64-unknown-none-softfloat"
-os-release = "build -p sentinel-os --target aarch64-unknown-none-softfloat --release"
+os-build = "build -p sentinel-os"
+os-check = "check -p sentinel-os"
+os-release = "build -p sentinel-os --release"
+
+os-run = "run -p sentinel-os"
+os-run-release = "run -p sentinel-os --release"
+
+os-pi = "build -p sentinel-os --no-default-features --features rpi3"
+os-pi-release = "build -p sentinel-os --release --no-default-features --features rpi3"

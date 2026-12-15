@@ -1,0 +1,9 @@
+{
+  "rust-analyzer.cargo.features": ["qemu-virt"],
+  "rust-analyzer.cargo.noDefaultFeatures": true,
+  "rust-analyzer.cargo.target": "aarch64-unknown-none-softfloat",
+  "rust-analyzer.cargo.allTargets": false,
+  "rust-analyzer.check.features": ["qemu-virt"],
+  "rust-analyzer.check.noDefaultFeatures": true,
+  "rust-analyzer.check.allTargets": false
+}

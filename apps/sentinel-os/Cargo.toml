@@ -9,3 +9,8 @@ test = false
 bench = false
 
 [dependencies]
+
+[features]
+default = ["qemu-virt"]
+qemu-virt = []
+rpi3 = []
