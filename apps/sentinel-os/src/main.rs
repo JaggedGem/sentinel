@@ -46,9 +46,19 @@ pub extern "C" fn kernel_main() -> ! {
   println!("Kernel version: {}\n\n", env!("CARGO_PKG_VERSION"));
   println!("Timer frequency: {} Hz", clock.frequency());
 
+  #[cfg(feature = "rpi3")]
+  test_timer_irq_main();
+
   let shell = Shell::new(&clock);
 
   shell.run();
+}
+
+#[cfg(feature = "rpi3")]
+fn test_timer_irq_main() {
+  use crate::platform::interrupts::test_timer_irq;
+
+  test_timer_irq();
 }
 
 #[cfg(feature = "qemu-virt")]

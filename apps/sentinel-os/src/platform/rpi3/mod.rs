@@ -1,3 +1,5 @@
+pub mod interrupts;
+
 use core::ptr::{read_volatile, write_volatile};
 
 pub const NAME: &str = "Raspberry Pi 3";

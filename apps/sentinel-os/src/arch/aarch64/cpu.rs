@@ -46,7 +46,6 @@ pub fn mask_exceptions() {
   }
 }
 
-#[cfg(feature = "qemu-virt")]
 #[inline]
 pub fn data_sync_barrier() {
   unsafe {

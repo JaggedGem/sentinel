@@ -1,5 +1,5 @@
 {
-  "rust-analyzer.cargo.features": ["qemu-virt"],
+  "rust-analyzer.cargo.features": ["rpi3"], // change back to qemu-virt after finished
   "rust-analyzer.cargo.noDefaultFeatures": true,
   "rust-analyzer.cargo.target": "aarch64-unknown-none-softfloat",
   "rust-analyzer.cargo.allTargets": false,

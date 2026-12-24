@@ -38,12 +38,6 @@ extern "C" fn exception_handler(context: &ExceptionContext) -> ! {
   }
 }
 
-#[cfg(feature = "rpi3")]
-#[unsafe(no_mangle)]
-extern "C" fn irq_handler(context: &ExceptionContext) -> ! {
-  exception_handler(context)
-}
-
 fn handle_synchronous(ctx: &ExceptionContext) -> ! {
   fatal_exception("Synchronous exception", ctx)
 }
@@ -52,7 +46,6 @@ fn handle_synchronous(ctx: &ExceptionContext) -> ! {
 // PSTATE change effective before subsequent instructions execute.
 /// # Safety
 /// There must be no active IRQ-masked critical section on this CPU.
-#[cfg(feature = "qemu-virt")]
 #[inline]
 pub unsafe fn enable_irq() {
   unsafe {
