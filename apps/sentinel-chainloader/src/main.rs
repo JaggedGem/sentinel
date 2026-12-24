@@ -2,6 +2,7 @@
 #![no_main]
 
 mod platform;
+mod protocol;
 mod uart;
 
 use core::arch::global_asm;
