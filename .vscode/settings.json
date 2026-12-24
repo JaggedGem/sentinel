@@ -1,9 +1,18 @@
 {
-  "rust-analyzer.cargo.features": ["rpi3"], // change back to qemu-virt after finished
+  "rust-analyzer.cargo.features": ["sentinel-os/rpi3"],
   "rust-analyzer.cargo.noDefaultFeatures": true,
   "rust-analyzer.cargo.target": "aarch64-unknown-none-softfloat",
   "rust-analyzer.cargo.allTargets": false,
-  "rust-analyzer.check.features": ["qemu-virt"],
-  "rust-analyzer.check.noDefaultFeatures": true,
-  "rust-analyzer.check.allTargets": false
+  // A binary save can trigger a single-package check. Run Clippy for the workspace.
+  // Keep the platform feature in sync with rust-analyzer.cargo.features.
+  "rust-analyzer.check.overrideCommand": [
+    "cargo",
+    "clippy",
+    "--workspace",
+    "--message-format=json-diagnostic-rendered-ansi",
+    "--keep-going",
+    "--no-default-features",
+    "--features",
+    "sentinel-os/rpi3"
+  ]
 }

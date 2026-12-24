@@ -1,3 +1,5 @@
+use core::ptr::write_volatile;
+
 use crate::uart::read_byte;
 
 pub fn receive_kernel_size() -> u64 {
@@ -9,8 +11,8 @@ pub fn receive_kernel_size() -> u64 {
   u64::from_le_bytes(bytes)
 }
 
-pub fn receive_payload(buffer: &mut [u8]) {
-  for byte in buffer {
-    *byte = read_byte();
+pub unsafe fn receive_payload(load_address: usize, size: usize) {
+  for i in 0..size {
+    unsafe { write_volatile((load_address + i) as *mut u8, read_byte()) };
   }
 }

@@ -1,6 +1,7 @@
 #![no_std]
 #![no_main]
 
+mod loader;
 mod platform;
 mod protocol;
 mod uart;
