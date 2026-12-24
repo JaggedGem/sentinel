@@ -1,0 +1,11 @@
+[package]
+name = "sentinel-chainloader"
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "sentinel-chainloader"
+test = false
+bench = false
+
+[dependencies]

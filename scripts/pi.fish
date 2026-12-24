@@ -17,13 +17,17 @@ set -g firmware_files bootcode.bin start.elf fixup.dat bcm2710-rpi-3-b-plus.dtb 
 set -g boot_files $firmware_files kernel8.img config.txt
 
 function usage
-    printf '%s\n' 'Usage: scripts/pi.fish [deploy [MOUNT_POINT] | build | serial [PORT]]
+    printf '%s\n' 'Usage: scripts/pi.fish [deploy [--chainloader] [DEVICE_OR_MOUNT] | build [--chainloader] | serial [PORT]]
 
-  deploy  Build and copy boot files to a mounted removable FAT partition.
-          The script prompts for a mount point by default. Existing Pi boot
-          files with matching names are replaced.
+  deploy  Build and copy boot files to a removable FAT partition.
+          Select a partition from the menu, or pass its device or mount path.
+          The script mounts the selected partition if needed. Existing Pi
+          boot files with matching names are replaced.
   build   Assemble the boot files in target/pi-boot.
   serial  Open picocom at 115200 baud, 8N1, with flow control disabled.
+
+Use --chainloader with build or deploy to boot the chainloader.
+The chainloader build goes to target/pi-chainloader-boot.
 
 Running without arguments selects deploy.'
 end
@@ -45,20 +49,16 @@ function choose
     end
 end
 
-# Print the mount ID and device so deployment can recheck both after the build.
-function removable_mount --argument-names destination
+function system_mount --argument-names destination
     switch "$destination"
         case / /boot '/boot/*' /efi '/efi/*'
-            return 1
+            return 0
     end
+    return 1
+end
 
-    set -l fields (findmnt --first-only --raw --noheadings --mountpoint "$destination" \
-        --types vfat --output ID,SOURCE,FSROOT | string split -n ' ')
-    set -l source "$fields[2]"
-    if test "$fields[3]" != /; or not test -b "$source"
-        return 1
-    end
-
+function removable_device --argument-names source
+    test -b "$source"; or return 1
     for entry in (lsblk --inverse --raw --noheadings --paths --output PATH,TYPE,RM,TRAN -- "$source")
         set -l device (string split -n ' ' -- "$entry")
         test "$device[2]" = disk; or continue
@@ -69,26 +69,100 @@ function removable_mount --argument-names destination
             read media_type <"$media_type_path"
         end
         if test "$device[3]" = 1; or test "$device[4]" = usb; or test "$media_type" = SD
-            printf '%s %s\n' "$fields[1]" "$source"
+            set -l mounts (lsblk --raw --noheadings --output MOUNTPOINTS -- "$device[1]")
+            or return 1
+            for mount in $mounts
+                system_mount "$mount"; and return 1
+            end
             return 0
         end
     end
     return 1
 end
 
-function select_mount
-    set -l mounts
-    for encoded_mount in (findmnt --raw --noheadings --types vfat --output TARGET)
+# Print the mount ID and device so deployment can recheck both after the build.
+function removable_mount --argument-names destination expected_source
+    system_mount "$destination"; and return 1
+    set -l fields (findmnt --first-only --raw --noheadings --mountpoint "$destination" \
+        --types vfat --output ID,SOURCE,FSROOT | string split -n ' ')
+    set -l source "$fields[2]"
+    if test -n "$expected_source"; and test "$source" != "$expected_source"
+        return 1
+    end
+    test "$fields[3]" = /; and removable_device "$source"; or return 1
+    printf '%s %s\n' "$fields[1]" "$source"
+end
+
+function device_mounts --argument-names source
+    for encoded_mount in (findmnt --raw --noheadings --source "$source" --output TARGET)
         # findmnt --raw encodes spaces and other special characters as \xNN.
-        set -l mount (printf '%b' "$encoded_mount" | string collect --no-trim-newlines)
-        if removable_mount "$mount" >/dev/null
-            set -a mounts "$mount"
+        printf '%b\0' "$encoded_mount"
+    end
+end
+
+function select_device
+    set -l choices
+    set -l devices
+    set -l identities
+    for entry in (lsblk --raw --noheadings --paths --output PATH,FSTYPE,SIZE,MAJ:MIN,UUID)
+        set -l fields (string split --max 3 ' ' -- "$entry")
+        set -l source "$fields[1]"
+        test "$fields[2]" = vfat; and removable_device "$source"; or continue
+        set -l mounts (device_mounts "$source" | string split0)
+        set -l location unmounted
+        if set -q mounts[1]
+            set location
+            for mount in $mounts
+                if removable_mount "$mount" "$source" >/dev/null
+                    set location (string escape -- "$mount")
+                    break
+                end
+            end
+            set -q location[1]; or continue
+        end
+        set -a choices "$source ($fields[3]) — $location"
+        set -a devices "$source"
+        set -a identities "$fields[4]"
+    end
+    set -q choices[1]; or die 'No removable FAT partitions found. Insert the SD card and try again.'
+    printf 'Select the SD card partition to receive the Pi boot files.\n' >&2
+    set -l selected (choose $choices | string split0); or return 1
+    set -l index (contains --index -- "$selected" $choices)
+    printf '%s\0' "$devices[$index]" "$identities[$index]"
+end
+
+function mount_device --argument-names source expected_device
+    removable_device "$source"; or die "Expected a removable device at $source."
+    set -l fields (lsblk --nodeps --raw --noheadings --output FSTYPE,RO,MAJ:MIN,UUID -- "$source" | string split --max 2 ' ')
+    test "$fields[1]" = vfat; or die "Expected a FAT partition at $source."
+    test "$fields[2]" = 0; or die "The device $source is read-only."
+    if test -n "$expected_device"; and test "$fields[3]" != "$expected_device"
+        die 'The selected SD card changed. Select it again.'
+    end
+
+    set -l mounts (device_mounts "$source" | string split0)
+    for mount in $mounts
+        if removable_mount "$mount" "$source" >/dev/null; and test -w "$mount"
+            printf '%s\0' "$mount"
+            return 0
         end
     end
 
-    set -q mounts[1]; or die 'Mount the FAT partition on your SD card and rerun the script.'
-    printf 'Select the SD card mount point to receive the Pi boot files.\n' >&2
-    choose $mounts
+    command -q udisksctl; or die 'Install UDisks to mount the SD card automatically.'
+    if set -q mounts[1]
+        test (count $mounts) -eq 1; and removable_mount "$mounts[1]" "$source" >/dev/null
+        or die "Could not identify a single mount of $source to reopen for writing."
+        printf 'Remounting %s for write access.\n' "$source" >&2
+        udisksctl unmount --block-device "$source" >&2; or die "Could not unmount $source."
+    end
+    udisksctl mount --block-device "$source" --options rw >&2; or die "Could not mount $source."
+    for mount in (device_mounts "$source" | string split0)
+        if removable_mount "$mount" "$source" >/dev/null
+            printf '%s\0' "$mount"
+            return 0
+        end
+    end
+    die "Could not find the mount point for $source."
 end
 
 function assemble_boot_files
@@ -99,9 +173,14 @@ function assemble_boot_files
         test -x "$objcopy"; or die 'Install llvm-objcopy or run rustup component add llvm-tools-preview.'
     end
 
-    cargo os-pi-release --target "$rust_target" --target-dir "$target_dir/pi-build"
-    or die 'The Raspberry Pi kernel build failed.'
-    "$objcopy" -O binary "$target_dir/pi-build/$rust_target/release/sentinel-os" "$staging/kernel8.img"
+    set -l platform_flags
+    if test "$boot_package" = sentinel-os
+        set platform_flags --no-default-features --features rpi3
+    end
+    set -l build_dir "$target_dir/pi-build"
+    cargo build --release -p "$boot_package" $platform_flags --target "$rust_target" --target-dir "$build_dir"
+    or die "The Raspberry Pi build failed for $boot_package."
+    "$objcopy" -O binary "$build_dir/$rust_target/release/$boot_package" "$staging/kernel8.img"
     or die 'Could not generate kernel8.img.'
     cp -- "$repo_root/apps/sentinel-os/boot/rpi3/config.txt" "$staging/config.txt"
     or die 'Could not copy the Raspberry Pi boot config.'
@@ -183,6 +262,13 @@ set -l action deploy
 if set -q argv[1]
     set action "$argv[1]"
 end
+set -g boot_package sentinel-os
+set -l boot_dir "$target_dir/pi-boot"
+if contains -- "$action" build deploy; and test "$argv[2]" = --chainloader
+    set boot_package sentinel-chainloader
+    set boot_dir "$target_dir/pi-chainloader-boot"
+    set -e argv[2]
+end
 set -l destination
 set -l mount_identity
 switch "$action"
@@ -194,33 +280,35 @@ switch "$action"
         open_serial "$argv[2]"
         exit $status
     case deploy
-        test (count $argv) -le 2; or die 'Usage: scripts/pi.fish deploy [MOUNT_POINT]'
-        set destination "$argv[2]"
-        if test -z "$destination"
-            set destination (select_mount | string split0); or exit 1
+        test (count $argv) -le 2; or die 'Usage: scripts/pi.fish deploy [--chainloader] [DEVICE_OR_MOUNT]'
+        set -l requested "$argv[2]"
+        set -l device_identity
+        if test -z "$requested"
+            set -l selection (select_device | string split0); or exit 1
+            set requested "$selection[1]"
+            set device_identity "$selection[2]"
         end
-        set destination (realpath -ez -- "$destination" | string split0)
-        or die 'The selected mount point does not exist.'
-        set mount_identity (removable_mount "$destination")
-        or die "Expected a mounted removable FAT partition at $destination."
-        if not test -w "$destination"
-            set -l mount_options (findmnt --first-only --noheadings --mountpoint "$destination" --output OPTIONS)
-            if string match --quiet --regex '(^|,)ro(,|$)' -- "$mount_options"
-                die "The FAT partition at $destination is mounted read-only. Mount it read-write before deploying."
+        set requested (realpath -ez -- "$requested" | string split0)
+        or die 'The selected device or mount point does not exist.'
+        set -l source "$requested"
+        if test -b "$requested"
+            set destination (mount_device "$source" "$device_identity" | string split0); or exit 1
+        else
+            set destination "$requested"
+            set mount_identity (removable_mount "$destination")
+            or die "Expected a mounted removable FAT partition at $destination."
+            set -l fields (string split --max 1 ' ' -- "$mount_identity")
+            set source "$fields[2]"
+            if not test -w "$destination"
+                set destination (mount_device "$source" | string split0); or exit 1
             end
-
-            set -l mount_fields (string split --max 1 ' ' -- "$mount_identity")
-            set -l mount_path (string escape -- "$destination")
-            set -l mount_device (string escape -- "$mount_fields[2]")
-            printf 'Error: The mount point is not writable by your user at %s.\n' "$destination" >&2
-            printf 'Mount the FAT partition with your user and group IDs, then rerun deploy.\n' >&2
-            printf '  sudo umount -- %s && sudo mount -t vfat -o uid=%s,gid=%s -- %s %s\n' \
-                "$mount_path" (id -u) (id -g) "$mount_device" "$mount_path" >&2
-            exit 1
         end
+        set mount_identity (removable_mount "$destination" "$source")
+        or die "Expected a mounted removable FAT partition at $destination."
+        test -w "$destination"; or die "The FAT partition at $destination is not writable."
     case build
-        test (count $argv) -eq 1; or die 'Usage: scripts/pi.fish build'
-        set destination "$target_dir/pi-boot"
+        test (count $argv) -eq 1; or die 'Usage: scripts/pi.fish build [--chainloader]'
+        set destination "$boot_dir"
         mkdir -p -- "$destination"; or die "Could not create $destination."
     case '*'
         usage >&2

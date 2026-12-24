@@ -3,5 +3,9 @@
 version = 4
 
 [[package]]
+name = "sentinel-chainloader"
+version = "0.1.0"
+
+[[package]]
 name = "sentinel-os"
 version = "0.1.0"
