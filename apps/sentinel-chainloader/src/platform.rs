@@ -1,7 +1,5 @@
 use core::ptr::{read_volatile, write_volatile};
 
-pub const NAME: &str = "Raspberry Pi 3";
-
 pub const PERIPHERAL_BASE: usize = 0x3F00_0000;
 
 pub const UART_BASE: usize = PERIPHERAL_BASE + 0x0020_1000;
