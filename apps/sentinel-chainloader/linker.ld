@@ -1,10 +1,12 @@
 ENTRY(_start)
 
-ASSERT(_start == 0x80000, "Invalid kernel entry address")
+ASSERT(_start == 0x02000000, "Invalid kernel entry address")
 
 SECTIONS
 {
-  . = 0x00080000;
+  . = 0x02000000;
+
+  __image_start = .;
 
   .text : {
     KEEP(*(.text.boot))
@@ -27,6 +29,12 @@ SECTIONS
   .data : {
     *(.data .data.*)
   }
+
+  .got : {
+    *(.got .got.*)
+  }
+
+  __image_end = .;
 
   .bss (NOLOAD) : ALIGN(8) {
     __bss_start = .;

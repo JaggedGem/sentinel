@@ -102,6 +102,28 @@ _start:
   // Explicitly select SP_EL1.
   msr spsel, #1
 
+  // Relocate the chainloader
+  adr x0, _start
+  ldr x1, =__image_start
+  ldr x2, =__image_end
+
+.Lrelocate:
+  cmp x1, x2
+  b.hs .Lrelocate_done
+
+  ldrb w3, [x0], #1
+  strb w3, [x1], #1
+
+  b .Lrelocate
+
+.Lrelocate_done:
+  dsb sy
+  isb
+
+  ldr x0, =.Lrelocated
+  br x0
+
+.Lrelocated:
   // Initialize the kernel stack.
   adrp x0, __boot_stack_top
   add x0, x0, :lo12:__boot_stack_top
