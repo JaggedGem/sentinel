@@ -5,6 +5,9 @@ pub mod gic;
 pub mod bcm2836_irq;
 
 #[cfg(feature = "rpi3")]
+pub mod bcm2835_pm;
+
+#[cfg(feature = "rpi3")]
 pub mod bcm2835_mailbox;
 
 pub mod uart;
