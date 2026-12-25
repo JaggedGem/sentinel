@@ -1,6 +1,7 @@
 [workspace]
 resolver = "3"
-members = ["apps/sentinel-chainloader","apps/sentinel-os"]
+members = ["apps/sentinel-chainloader", "apps/sentinel-os", "tools/sentinel-deploy"]
+default-members = ["apps/sentinel-chainloader", "apps/sentinel-os"]
 
 [workspace.package]
 version = "0.1.0"

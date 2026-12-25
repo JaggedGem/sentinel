@@ -26,3 +26,8 @@ os-run-release = "run -p sentinel-os --release"
 
 os-pi = "build -p sentinel-os --no-default-features --features rpi3"
 os-pi-release = "build -p sentinel-os --release --no-default-features --features rpi3"
+os-deploy = "run -p sentinel-deploy --target x86_64-unknown-linux-gnu --"
+
+deploy-build = "build -p sentinel-deploy --target host-tuple"
+deploy-check = "check -p sentinel-deploy --target host-tuple"
+deploy-run = "run -p sentinel-deploy --target host-tuple"

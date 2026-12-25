@@ -1,9 +1,20 @@
 {
-  "rust-analyzer.cargo.features": ["rpi3"], // change back to qemu-virt after finished
+  "rust-analyzer.cargo.features": ["sentinel-os/rpi3"],
   "rust-analyzer.cargo.noDefaultFeatures": true,
   "rust-analyzer.cargo.target": "aarch64-unknown-none-softfloat",
   "rust-analyzer.cargo.allTargets": false,
-  "rust-analyzer.check.features": ["qemu-virt"],
-  "rust-analyzer.check.noDefaultFeatures": true,
-  "rust-analyzer.check.allTargets": false
+  // Check both firmware packages together. Use cargo deploy-check for the Linux host tool.
+  // Keep the platform feature in sync with rust-analyzer.cargo.features.
+  "rust-analyzer.check.overrideCommand": [
+    "cargo",
+    "clippy",
+    "--workspace",
+    "--exclude",
+    "sentinel-deploy",
+    "--message-format=json-diagnostic-rendered-ansi",
+    "--keep-going",
+    "--no-default-features",
+    "--features",
+    "sentinel-os/rpi3"
+  ]
 }
