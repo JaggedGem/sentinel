@@ -20,6 +20,8 @@ const PM_RSTC_WRCFG_CLR: u32 = 0xffffffcf;
 const PM_RSTC_WRCFG_FULL_RESET: u32 = 0x00000020;
 // mask to set bit 1 and 8 -- used to stop the watchdog timeout
 const PM_RSTC_RESET: u32 = 0x00000102;
+// mask to set bits required to halt the rpi
+const PM_RSTS_RPI_HALT: u32 = 0x555;
 
 const fn millis_to_wdog_ticks(millis: u32) -> u64 {
   ((millis as u64) << 16) / 1000
@@ -114,6 +116,14 @@ impl Watchdog {
   pub fn feed(&self) {
     if self.is_running() {
       self.reload_counter();
+    }
+  }
+
+  // there's no actual power off for the rpi so instead we're gonna enter a low power state
+  pub fn request_firmware_halt(&self) {
+    unsafe {
+      let val = read_volatile(PM_RSTS as *const u32);
+      write_volatile(PM_RSTS as *mut u32, val | (PM_PASSWORD | PM_RSTS_RPI_HALT));
     }
   }
 }

@@ -18,6 +18,7 @@ const UARTICR: usize = UART_BASE + 0x44;
 
 const FR_TXFF: u32 = 1 << 5;
 const FR_RXFE: u32 = 1 << 4;
+const FR_BUSY: u32 = 1 << 3;
 
 const BAUD_RATE: u32 = 115_200;
 
@@ -57,6 +58,14 @@ pub fn init() {
 
     // Enable UART, TX and RX.
     write_volatile(UARTCR as *mut u32, (1 << 0) | (1 << 8) | (1 << 9));
+  }
+}
+
+pub fn flush() {
+  unsafe {
+    while read_volatile(UARTFR as *const u32) & FR_BUSY != 0 {
+      core::hint::spin_loop();
+    }
   }
 }
 
