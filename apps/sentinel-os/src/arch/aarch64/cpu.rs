@@ -60,3 +60,46 @@ pub fn wait_for_interrupt() {
     asm!("dsb sy", "wfi", options(nostack, preserves_flags));
   }
 }
+
+macro_rules! system_register_reader {
+  ($name:ident, $register:literal) => {
+    pub fn $name() -> u64 {
+      let value: u64;
+      unsafe {
+        asm!(
+          concat!("mrs {value}, ", $register),
+          value = out(reg) value,
+          options(nomem, nostack, preserves_flags),
+        );
+      }
+      value
+    }
+  };
+}
+
+system_register_reader!(read_midr, "MIDR_EL1");
+system_register_reader!(read_mpidr, "MPIDR_EL1");
+system_register_reader!(read_pfr0, "ID_AA64PFR0_EL1");
+system_register_reader!(read_mmfr0, "ID_AA64MMFR0_EL1");
+system_register_reader!(read_isar0, "ID_AA64ISAR0_EL1");
+
+#[cfg(feature = "rpi3")]
+pub fn data_cache_enabled() -> bool {
+  let value: u64;
+  unsafe { asm!("mrs {0}, SCTLR_EL1", out(reg) value, options(nostack, preserves_flags)) };
+  value & (1 << 2) != 0
+}
+
+/// # Safety
+/// The address must identify a valid cache line owned by the caller.
+#[cfg(feature = "rpi3")]
+pub unsafe fn clean_invalidate_data_cache_line(address: usize) {
+  unsafe { asm!("dc civac, {0}", in(reg) address, options(nostack, preserves_flags)) };
+}
+
+/// # Safety
+/// The address must identify a valid cache line with no CPU writes to preserve.
+#[cfg(feature = "rpi3")]
+pub unsafe fn invalidate_data_cache_line(address: usize) {
+  unsafe { asm!("dc ivac, {0}", in(reg) address, options(nostack, preserves_flags)) };
+}

@@ -60,7 +60,6 @@ pub fn disable_irq() {
   }
 }
 
-#[cfg(feature = "qemu-virt")]
 #[inline]
 pub fn irq_is_masked() -> bool {
   let daif: u64;
@@ -72,7 +71,6 @@ pub fn irq_is_masked() -> bool {
   daif & (1 << 7) != 0
 }
 
-#[cfg(feature = "qemu-virt")]
 #[inline]
 pub fn save_and_disable_irq() -> bool {
   let was_masked = irq_is_masked();
@@ -80,7 +78,6 @@ pub fn save_and_disable_irq() -> bool {
   was_masked
 }
 
-#[cfg(feature = "qemu-virt")]
 #[inline]
 /// # Safety
 /// The supplied mask must be the saved mask for the IRQ-masked scope being left.

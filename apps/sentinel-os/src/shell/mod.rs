@@ -1,10 +1,17 @@
 mod args;
 mod error;
+#[cfg(feature = "rpi3")]
+mod hardware;
 
 use core::{fmt, time::Duration};
 
 use crate::{
-  arch::aarch64::cpu::{current_el, trigger_breakpoint},
+  arch::aarch64::{
+    cpu::{
+      current_el, read_isar0, read_midr, read_mmfr0, read_mpidr, read_pfr0, trigger_breakpoint,
+    },
+    cpuid::{FpSupport, parse_isar0_crypto, parse_midr, parse_mmfr0, parse_mpidr, parse_pfr0},
+  },
   console::read_line,
   print, println,
   shell::{
@@ -64,6 +71,14 @@ impl<'a> Shell<'a> {
       "cpu" => {
         args.finish()?;
         self.cpu();
+      }
+      "board" => {
+        args.finish()?;
+        self.board();
+      }
+      "sensors" => {
+        args.finish()?;
+        self.sensors();
       }
       "fault" => {
         args.finish()?;
@@ -128,15 +143,110 @@ impl<'a> Shell<'a> {
   }
 
   fn help(&self) {
-    print!("Available commands: help, cpu, fault, uptime, sleep {{millis}}");
+    print!("Available commands: help, cpu, board, sensors, fault, uptime, sleep {{millis}}");
     #[cfg(feature = "qemu-virt")]
     print!(", uart");
     println!();
   }
 
   fn cpu(&self) {
-    println!("Architecture: aarch64");
+    let midr = parse_midr(read_midr());
+    let mpidr = read_mpidr();
+    let [aff3, aff2, aff1, aff0] = parse_mpidr(mpidr);
+    let (fp, simd) = parse_pfr0(read_pfr0());
+    let mmfr0 = read_mmfr0();
+    let memory = parse_mmfr0(mmfr0);
+
+    println!("Architecture: AArch64");
+    println!(
+      "Implementer: {} ({:#04x})",
+      midr.implementer_name(),
+      midr.implementer
+    );
+    println!(
+      "Processor: {} (part {:#05x})",
+      midr.processor_name(),
+      midr.part_number
+    );
+    if midr.implementer == 0x41 {
+      println!("CPU revision: r{}p{}", midr.variant, midr.revision);
+    } else {
+      println!(
+        "CPU revision: variant {:#x}, revision {:#x}",
+        midr.variant, midr.revision
+      );
+    }
+    println!(
+      "MIDR architecture: {} ({:#x})",
+      midr.architecture_name(),
+      midr.architecture
+    );
     println!("Exception level: EL{}", current_el());
+    println!(
+      "CPU affinity (Aff3.Aff2.Aff1.Aff0): {aff3}.{aff2}.{aff1}.{aff0} (MPIDR {mpidr:#018x})"
+    );
+    println!("Architectural timer: {} Hz", self.clock.frequency());
+    match memory.physical_address_bits {
+      Some(bits) => println!("Physical address width: {bits} bits"),
+      None => println!(
+        "Physical address width: unknown (PARange {:#x})",
+        mmfr0 & 0xf
+      ),
+    }
+    print!("Stage 1 translation granules:");
+    for (size, support) in memory.stage1_granules {
+      let status = match support {
+        Some(true) => "yes",
+        Some(false) => "no",
+        None => "unknown",
+      };
+      print!(" {size} KiB ({status})");
+    }
+    println!();
+    print_fp_support("Floating point", fp);
+    print_fp_support("Advanced SIMD", simd);
+
+    print!("Cryptographic extensions:");
+    let mut any = false;
+    for (name, supported) in parse_isar0_crypto(read_isar0()) {
+      if supported {
+        print!(" {name}");
+        any = true;
+      }
+    }
+    if !any {
+      print!(" none");
+    }
+    println!();
+  }
+
+  #[cfg(feature = "rpi3")]
+  fn board(&self) {
+    hardware::print_board(self.clock);
+  }
+
+  #[cfg(feature = "rpi3")]
+  fn sensors(&self) {
+    hardware::print_sensors(self.clock);
+  }
+
+  #[cfg(feature = "qemu-virt")]
+  fn board(&self) {
+    use crate::platform;
+
+    println!("Configured platform: {}", platform::NAME);
+    println!("Configured RAM base: {:#010x}", platform::RAM_BASE);
+    println!(
+      "Configured PL011 UART: {:#010x}, {} Hz",
+      platform::UART_BASE,
+      platform::UART_CLOCK_HZ
+    );
+    println!("Detected RAM capacity: unavailable (no device-tree reader)");
+  }
+
+  #[cfg(feature = "qemu-virt")]
+  fn sensors(&self) {
+    println!("Hardware sensors: unavailable on QEMU virt");
   }
 
   fn fault(&self) {
@@ -153,6 +263,15 @@ impl<'a> Shell<'a> {
       print!("{}", *byte as char);
     }
     println!("\" was not found. Use \"help\" to see a list of available commands")
+  }
+}
+
+fn print_fp_support(label: &str, support: FpSupport) {
+  match support {
+    FpSupport::Absent => println!("{label}: unsupported"),
+    FpSupport::Present => println!("{label}: supported"),
+    FpSupport::FullFp16 => println!("{label}: supported with FP16 arithmetic"),
+    FpSupport::Reserved(value) => println!("{label}: unknown (encoding {value:#x})"),
   }
 }
 

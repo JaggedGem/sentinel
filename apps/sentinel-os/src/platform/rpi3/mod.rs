@@ -1,4 +1,6 @@
+pub mod hardware;
 pub mod interrupts;
+pub mod revision;
 
 use core::ptr::{read_volatile, write_volatile};
 
@@ -10,6 +12,9 @@ pub const UART_BASE: usize = PERIPHERAL_BASE + 0x0020_1000;
 pub const UART_CLOCK_HZ: u32 = 48_000_000;
 
 pub const GPIO_BASE: usize = PERIPHERAL_BASE + 0x0020_0000;
+
+const MAILBOX_BASE: usize = PERIPHERAL_BASE + 0x0000_b880;
+const VIDEOCORE_RAM_ALIAS: u32 = 0xc000_0000;
 
 const GPFSEL1: usize = GPIO_BASE + 0x04;
 const GPPUD: usize = GPIO_BASE + 0x94;

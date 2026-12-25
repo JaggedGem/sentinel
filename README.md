@@ -84,3 +84,24 @@ Power on or restart the Pi when the tool says it is waiting for the chainloader.
 - **`BOOTING` with no console output**. Check the kernel on the Pi using `--monitor`. The acknowledgment marks the attempt to launch the kernel. Look for the SentinelOS startup output to confirm it ran.
 
 To assemble files for booting the kernel directly from the SD card, use `./scripts/pi.fish build`. It writes to `target/pi-boot/`.
+
+## Verify hardware information
+
+Run the register and board-revision decoder tests on the host from the repository root.
+
+~~~sh
+mkdir -p target/hardware-tests
+rustc --edition 2024 --test apps/sentinel-os/src/arch/aarch64/cpuid.rs -o target/hardware-tests/cpuid
+target/hardware-tests/cpuid
+rustc --edition 2024 --test apps/sentinel-os/src/platform/rpi3/revision.rs -o target/hardware-tests/revision
+target/hardware-tests/revision
+~~~
+
+Build both configurations with `cargo os-build` and `cargo os-pi`. Boot with `cargo os-run` and enter `cpu`, `board`, and `sensors`. On QEMU virt, expect CPU data from the emulated registers, configured board addresses, and an unavailable sensor message.
+
+On a physical Pi 3B+, deploy with `cargo os-deploy --monitor` and run the same commands.
+
+1. In `cpu`, check for a Cortex-A53, part `0xd03`, running at EL1. The architectural timer frequency is independent of the ARM core clock shown by `sensors`.
+2. In `board`, check for Raspberry Pi 3 Model B+, BCM2837B0 and 1024 MiB installed RAM. A documented revision code is `0x00a020d3` for PCB revision 1.3. Check that the ARM and VideoCore memory ranges fit within RAM and that varying the firmware's memory split changes the regions while the installed capacity stays at 1024 MiB. Compare the board revision and serial with `/proc/cpuinfo` on Raspberry Pi OS. [Raspberry Pi revision codes](https://www.raspberrypi.com/documentation/computers/raspberry-pi.html#raspberry-pi-revision-codes)
+3. In `sensors`, check that the measured clock, voltages and temperature look plausible for the running board. Raspberry Pi OS provides reference readings through `vcgencmd measure_temp`, `vcgencmd measure_clock arm`, `vcgencmd measure_volts core` and `vcgencmd get_throttled`. Clock, temperature, and voltage can vary with firmware settings and load. [Raspberry Pi firmware commands](https://github.com/raspberrypi/utils/blob/master/vcgencmd/vcgencmd.1)
+4. Repeat `board` and `sensors`, then enter `uptime` to check that the shell continues accepting input. Optional readings may show as unavailable depending on firmware. Each mailbox request has a 100 ms polling budget. If a submitted request times out, the driver waits for its reply before reusing the buffer. Reboot the Pi if the firmware never acknowledges it. [VideoCore property protocol](https://github.com/raspberrypi/firmware/wiki/Mailbox-property-interface)
