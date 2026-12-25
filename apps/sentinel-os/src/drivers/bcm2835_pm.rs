@@ -99,9 +99,13 @@ impl Watchdog {
     }
   }
 
-  pub fn remaining_millis(&self) -> u32 {
-    let ticks = unsafe { read_volatile(PM_WDOG as *const u32) & PM_WDOG_TIME_MASK };
-    wdog_ticks_to_millis(ticks)
+  pub fn remaining_millis(&self) -> Option<u32> {
+    if self.is_running() {
+      let ticks = unsafe { read_volatile(PM_WDOG as *const u32) & PM_WDOG_TIME_MASK };
+      return Some(wdog_ticks_to_millis(ticks));
+    }
+
+    None
   }
 
   pub fn is_running(&self) -> bool {
@@ -109,8 +113,8 @@ impl Watchdog {
     cur & PM_RSTC_WRCFG_FULL_RESET != 0
   }
 
-  pub fn timeout_ticks(&self) -> u32 {
-    self.timeout_ticks
+  pub fn timeout_millis(&self) -> u32 {
+    wdog_ticks_to_millis(self.timeout_ticks)
   }
 
   pub fn feed(&self) {

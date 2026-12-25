@@ -5,6 +5,8 @@ mod hardware;
 
 use core::{fmt, time::Duration};
 
+#[cfg(feature = "rpi3")]
+use crate::drivers::bcm2835_pm::Watchdog;
 use crate::{
   arch::aarch64::{
     cpu::{
@@ -23,14 +25,20 @@ use crate::{
 
 pub struct Shell<'a> {
   clock: &'a Clock,
+  #[cfg(feature = "rpi3")]
+  watchdog: &'a mut Watchdog,
 }
 
 impl<'a> Shell<'a> {
-  pub fn new(clock: &'a Clock) -> Self {
-    Self { clock }
+  pub fn new(clock: &'a Clock, #[cfg(feature = "rpi3")] watchdog: &'a mut Watchdog) -> Self {
+    Self {
+      clock,
+      #[cfg(feature = "rpi3")]
+      watchdog,
+    }
   }
 
-  pub fn run(&self) -> ! {
+  pub fn run(&mut self) -> ! {
     loop {
       print!("sentinel> ");
       let mut buf = [0u8; 128];
@@ -62,7 +70,7 @@ impl<'a> Shell<'a> {
     }
   }
 
-  fn dispatch(&self, command: &str, args: &mut Args<'_>) -> CommandResult<()> {
+  fn dispatch(&mut self, command: &str, args: &mut Args<'_>) -> CommandResult<()> {
     match command {
       "help" => {
         args.finish()?;
@@ -98,13 +106,33 @@ impl<'a> Shell<'a> {
           stats.dropped_bytes, stats.invalid_bytes, stats.overrun_events
         );
       }
+      #[cfg(feature = "rpi3")]
+      "reboot" => {
+        args.finish()?;
+        self.reboot();
+      }
+      #[cfg(feature = "rpi3")]
+      "shutdown" => {
+        args.finish()?;
+        self.shutdown();
+      }
+      #[cfg(feature = "rpi3")]
+      "halt" => {
+        args.finish()?;
+        self.halt();
+      }
+      #[cfg(feature = "rpi3")]
+      "watchdog" => {
+        args.finish()?;
+        self.watchdog();
+      }
       _ => self.not_found(command.as_bytes()),
     }
 
     Ok(())
   }
 
-  fn cmd(&self, buf: &[u8]) {
+  fn cmd(&mut self, buf: &[u8]) {
     let input = match core::str::from_utf8(buf) {
       Ok(input) => input,
       Err(_) => {
@@ -146,6 +174,8 @@ impl<'a> Shell<'a> {
     print!("Available commands: help, cpu, board, sensors, fault, uptime, sleep {{millis}}");
     #[cfg(feature = "qemu-virt")]
     print!(", uart");
+    #[cfg(feature = "rpi3")]
+    print!(", reboot, shutdown, halt, watchdog");
     println!();
   }
 
@@ -264,6 +294,48 @@ impl<'a> Shell<'a> {
     }
     println!("\" was not found. Use \"help\" to see a list of available commands")
   }
+
+  #[cfg(feature = "rpi3")]
+  fn reboot(&mut self) -> ! {
+    use crate::platform;
+
+    platform::power::reboot(self.watchdog)
+  }
+
+  #[cfg(feature = "rpi3")]
+  fn shutdown(&mut self) -> ! {
+    use crate::platform;
+
+    platform::power::shutdown(self.watchdog)
+  }
+
+  #[cfg(feature = "rpi3")]
+  fn halt(&self) -> ! {
+    use crate::platform;
+
+    platform::power::halt(self.watchdog)
+  }
+
+  #[cfg(feature = "rpi3")]
+  fn watchdog(&self) {
+    println!(
+      "Status: {}",
+      if self.watchdog.is_running() {
+        "Enabled"
+      } else {
+        "Disabled"
+      }
+    );
+    println!("Configured timeout: {} ms", self.watchdog.timeout_millis());
+    let remaining = self.watchdog.remaining_millis();
+
+    match remaining {
+      Some(val) => println!("Remaining time: {val} ms"),
+      None => println!("Remaining time: N/A"),
+    }
+  }
+
+  // todo: implement watchdog subcommands to enable/disable/feed/change timeout
 }
 
 fn print_fp_support(label: &str, support: FpSupport) {
