@@ -1,3 +1,5 @@
+pub mod interrupts;
+
 pub const NAME: &str = "QEMU virt";
 
 pub const RAM_BASE: usize = 0x4000_0000;

@@ -1,11 +1,9 @@
-#[cfg(feature = "qemu-virt")]
 pub mod alarm;
 
 use core::hint::spin_loop;
 use core::time::Duration;
 
 use crate::arch::aarch64::timer;
-#[cfg(feature = "qemu-virt")]
 use crate::sync::wait::{assert_can_wait, wait_for};
 
 const NANOS_PER_SECOND: u128 = 1_000_000_000;
@@ -74,18 +72,13 @@ impl Clock {
       return;
     }
 
-    #[cfg(feature = "qemu-virt")]
-    {
-      assert_can_wait();
-      alarm::arm(self.deadline_after(duration));
-      wait_for(|| alarm::has_fired().then_some(()));
-    }
+    assert_can_wait();
 
-    #[cfg(feature = "rpi3")]
-    self.delay(duration);
+    alarm::arm(self.deadline_after(duration));
+
+    wait_for(|| alarm::has_fired().then_some(()));
   }
 
-  #[cfg(feature = "qemu-virt")]
   pub fn deadline_after(&self, duration: Duration) -> u64 {
     timer::counter()
       .checked_add(self.duration_to_ticks(duration))

@@ -53,7 +53,6 @@ pub fn data_sync_barrier() {
   }
 }
 
-#[cfg(feature = "qemu-virt")]
 #[inline]
 pub fn wait_for_interrupt() {
   unsafe {

@@ -6,8 +6,6 @@ mod console;
 mod drivers;
 #[cfg(feature = "rpi3")]
 mod firmware;
-#[cfg(feature = "qemu-virt")]
-mod interrupts;
 mod platform;
 mod shell;
 mod sync;
@@ -21,6 +19,7 @@ use drivers::uart;
 use crate::drivers::bcm2835_pm::Watchdog;
 use crate::{
   arch::aarch64::{exceptions, timer},
+  platform::interrupts::init_interrupts,
   shell::Shell,
   time::Clock,
 };
@@ -47,7 +46,6 @@ pub extern "C" fn kernel_main() -> ! {
 
   timer::disable();
 
-  #[cfg(feature = "qemu-virt")]
   init_interrupts();
 
   println!("SentinelOS");
@@ -63,31 +61,6 @@ pub extern "C" fn kernel_main() -> ! {
   );
 
   shell.run();
-}
-
-#[cfg(feature = "qemu-virt")]
-fn init_interrupts() {
-  use crate::{
-    arch::aarch64::cpu::data_sync_barrier,
-    drivers::gic::{self, PHYSICAL_TIMER_IRQ, UART_IRQ},
-    time::alarm,
-  };
-
-  gic::init();
-  alarm::cancel();
-  alarm::reset_notification();
-
-  gic::target_cpu0(UART_IRQ);
-  for id in [PHYSICAL_TIMER_IRQ, UART_IRQ] {
-    gic::set_priority(id, 0x80);
-    gic::set_trigger(id, false);
-    gic::enable_interrupt(id);
-  }
-
-  uart::enable_rx_interrupts();
-  data_sync_barrier();
-  // SAFETY: Interrupt sources and vectors are ready, and no critical section is active.
-  unsafe { exceptions::enable_irq() };
 }
 
 #[panic_handler]
