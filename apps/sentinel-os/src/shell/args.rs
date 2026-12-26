@@ -26,6 +26,17 @@ impl<'a> Args<'a> {
       .map_err(|_| CommandError::InvalidArgument(name))
   }
 
+  pub fn parse_optional<T: FromStr>(&mut self, name: &'static str) -> CommandResult<Option<T>> {
+    self
+      .next()
+      .map(|arg| {
+        arg
+          .parse::<T>()
+          .map_err(|_| CommandError::InvalidArgument(name))
+      })
+      .transpose()
+  }
+
   pub fn finish(&mut self) -> CommandResult<()> {
     if self.next().is_some() {
       return Err(CommandError::UnexpectedArgument);

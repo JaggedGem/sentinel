@@ -23,6 +23,67 @@ use crate::{
   time::Clock,
 };
 
+enum CommandHandler<'a> {
+  Simple(fn(&Shell<'a>)),
+  WithArgs(fn(&mut Shell<'a>, &mut Args<'_>) -> CommandResult<()>),
+}
+
+struct Command<'a> {
+  usage: &'static str,
+  description: &'static str,
+  handler: CommandHandler<'a>,
+}
+
+impl<'a> Command<'a> {
+  const fn simple(usage: &'static str, description: &'static str, handler: fn(&Shell<'a>)) -> Self {
+    Self {
+      usage,
+      description,
+      handler: CommandHandler::Simple(handler),
+    }
+  }
+
+  const fn with_args(
+    usage: &'static str,
+    description: &'static str,
+    handler: fn(&mut Shell<'a>, &mut Args<'_>) -> CommandResult<()>,
+  ) -> Self {
+    Self {
+      usage,
+      description,
+      handler: CommandHandler::WithArgs(handler),
+    }
+  }
+
+  fn find<'commands>(commands: &'commands [Self], name: &str) -> Option<&'commands Self> {
+    commands
+      .iter()
+      .find(|command| command.usage.split_ascii_whitespace().next() == Some(name))
+  }
+
+  fn run(&self, shell: &mut Shell<'a>, args: &mut Args<'_>) -> CommandResult<()> {
+    match self.handler {
+      CommandHandler::Simple(handler) => {
+        args.finish()?;
+        handler(shell);
+        Ok(())
+      }
+      CommandHandler::WithArgs(handler) => handler(shell, args),
+    }
+  }
+
+  fn print_list(commands: &[Self]) {
+    let width = commands
+      .iter()
+      .map(|command| command.usage.len())
+      .max()
+      .unwrap_or(0);
+    for command in commands {
+      println!("  {:<width$}  {}", command.usage, command.description);
+    }
+  }
+}
+
 pub struct Shell<'a> {
   clock: &'a Clock,
   #[cfg(feature = "rpi3")]
@@ -30,6 +91,65 @@ pub struct Shell<'a> {
 }
 
 impl<'a> Shell<'a> {
+  const COMMANDS: &'a [Command<'a>] = &[
+    Command::simple("help", "Show this command list", Shell::help),
+    Command::simple("cpu", "Show CPU information", Shell::cpu),
+    Command::simple("board", "Show board information", Shell::board),
+    Command::simple("sensors", "Show hardware sensor readings", Shell::sensors),
+    Command::simple("uptime", "Show time since boot", Shell::uptime),
+    Command::with_args(
+      "sleep <millis>",
+      "Pause the shell for up to 60 seconds",
+      Shell::sleep,
+    ),
+    Command::simple("fault", "Trigger a breakpoint", Shell::fault),
+    #[cfg(feature = "qemu-virt")]
+    Command::simple("uart", "Show UART receive statistics", Shell::uart),
+    #[cfg(feature = "rpi3")]
+    Command::with_args(
+      "reboot [millis]",
+      "Restart after an optional delay",
+      |shell, args| shell.reboot(args)?,
+    ),
+    #[cfg(feature = "rpi3")]
+    Command::with_args(
+      "shutdown [millis]",
+      "Shut down after an optional delay",
+      |shell, args| shell.shutdown(args)?,
+    ),
+    #[cfg(feature = "rpi3")]
+    Command::simple("halt", "Halt the CPU", |shell| shell.halt()),
+    #[cfg(feature = "rpi3")]
+    Command::with_args(
+      "watchdog [subcommand]",
+      "Show or manage the watchdog",
+      Shell::watchdog_command,
+    ),
+  ];
+
+  #[cfg(feature = "rpi3")]
+  const WATCHDOG_COMMANDS: &'a [Command<'a>] = &[
+    Command::simple(
+      "status",
+      "Show the current status (default)",
+      Shell::watchdog,
+    ),
+    Command::simple("enable", "Start the watchdog timer", |shell| {
+      shell.watchdog.enable()
+    }),
+    Command::simple("disable", "Stop the watchdog timer", |shell| {
+      shell.watchdog.disable()
+    }),
+    Command::simple("feed", "Reload the watchdog timer", |shell| {
+      shell.watchdog.feed()
+    }),
+    Command::with_args(
+      "timeout <millis>",
+      "Set the watchdog timeout",
+      Shell::watchdog_timeout,
+    ),
+  ];
+
   pub fn new(clock: &'a Clock, #[cfg(feature = "rpi3")] watchdog: &'a mut Watchdog) -> Self {
     Self {
       clock,
@@ -71,64 +191,11 @@ impl<'a> Shell<'a> {
   }
 
   fn dispatch(&mut self, command: &str, args: &mut Args<'_>) -> CommandResult<()> {
-    match command {
-      "help" => {
-        args.finish()?;
-        self.help();
-      }
-      "cpu" => {
-        args.finish()?;
-        self.cpu();
-      }
-      "board" => {
-        args.finish()?;
-        self.board();
-      }
-      "sensors" => {
-        args.finish()?;
-        self.sensors();
-      }
-      "fault" => {
-        args.finish()?;
-        self.fault();
-      }
-      "sleep" => self.sleep(args)?,
-      "uptime" => {
-        args.finish()?;
-        self.uptime();
-      }
-      #[cfg(feature = "qemu-virt")]
-      "uart" => {
-        args.finish()?;
-        let stats = crate::drivers::uart::rx_stats();
-        println!(
-          "UART RX: {} dropped, {} invalid, {} overrun events",
-          stats.dropped_bytes, stats.invalid_bytes, stats.overrun_events
-        );
-      }
-      #[cfg(feature = "rpi3")]
-      "reboot" => {
-        args.finish()?;
-        self.reboot();
-      }
-      #[cfg(feature = "rpi3")]
-      "shutdown" => {
-        args.finish()?;
-        self.shutdown();
-      }
-      #[cfg(feature = "rpi3")]
-      "halt" => {
-        args.finish()?;
-        self.halt();
-      }
-      #[cfg(feature = "rpi3")]
-      "watchdog" => {
-        args.finish()?;
-        self.watchdog();
-      }
-      _ => self.not_found(command.as_bytes()),
+    if let Some(command) = Command::find(Self::COMMANDS, command) {
+      return command.run(self, args);
     }
 
+    self.not_found(command.as_bytes());
     Ok(())
   }
 
@@ -156,7 +223,7 @@ impl<'a> Shell<'a> {
     }
   }
 
-  fn sleep(&self, args: &mut Args<'_>) -> CommandResult<()> {
+  fn sleep(&mut self, args: &mut Args<'_>) -> CommandResult<()> {
     let millis = args.parse::<u64>("duration")?;
 
     args.finish()?;
@@ -171,12 +238,15 @@ impl<'a> Shell<'a> {
   }
 
   fn help(&self) {
-    print!("Available commands: help, cpu, board, sensors, fault, uptime, sleep {{millis}}");
-    #[cfg(feature = "qemu-virt")]
-    print!(", uart");
+    println!("Commands");
+    Command::print_list(Self::COMMANDS);
+
     #[cfg(feature = "rpi3")]
-    print!(", reboot, shutdown, halt, watchdog");
-    println!();
+    {
+      println!();
+      println!("Watchdog subcommands");
+      Command::print_list(Self::WATCHDOG_COMMANDS);
+    }
   }
 
   fn cpu(&self) {
@@ -279,6 +349,15 @@ impl<'a> Shell<'a> {
     println!("Hardware sensors: unavailable on QEMU virt");
   }
 
+  #[cfg(feature = "qemu-virt")]
+  fn uart(&self) {
+    let stats = crate::drivers::uart::rx_stats();
+    println!(
+      "UART RX: {} dropped, {} invalid, {} overrun events",
+      stats.dropped_bytes, stats.invalid_bytes, stats.overrun_events
+    );
+  }
+
   fn fault(&self) {
     trigger_breakpoint();
   }
@@ -296,17 +375,30 @@ impl<'a> Shell<'a> {
   }
 
   #[cfg(feature = "rpi3")]
-  fn reboot(&mut self) -> ! {
-    use crate::platform;
+  fn reboot(&mut self, args: &mut Args<'_>) -> CommandResult<!> {
+    let millis = args.parse_optional::<u64>("duration")?.unwrap_or(0);
+    args.finish()?;
 
-    platform::power::reboot(self.watchdog)
+    if millis > 60_000 {
+      return Err(CommandError::OutOfRange("duration"));
+    }
+
+    self.clock.sleep(Duration::from_millis(millis));
+    crate::platform::power::reboot(self.watchdog)
   }
 
   #[cfg(feature = "rpi3")]
-  fn shutdown(&mut self) -> ! {
-    use crate::platform;
+  fn shutdown(&mut self, args: &mut Args<'_>) -> CommandResult<!> {
+    let millis = args.parse_optional::<u64>("duration")?.unwrap_or(0);
+    args.finish()?;
 
-    platform::power::shutdown(self.watchdog)
+    if millis > 60_000 {
+      return Err(CommandError::OutOfRange("duration"));
+    }
+
+    self.clock.sleep(Duration::from_millis(millis));
+
+    crate::platform::power::shutdown(self.watchdog)
   }
 
   #[cfg(feature = "rpi3")]
@@ -314,6 +406,24 @@ impl<'a> Shell<'a> {
     use crate::platform;
 
     platform::power::halt(self.watchdog)
+  }
+
+  #[cfg(feature = "rpi3")]
+  fn watchdog_command(&mut self, args: &mut Args<'_>) -> CommandResult<()> {
+    let name = args.next().unwrap_or("status");
+    let command = Command::find(Self::WATCHDOG_COMMANDS, name)
+      .ok_or(CommandError::InvalidArgument("watchdog subcommand"))?;
+    command.run(self, args)
+  }
+
+  #[cfg(feature = "rpi3")]
+  fn watchdog_timeout(&mut self, args: &mut Args<'_>) -> CommandResult<()> {
+    let millis = args.parse::<u32>("millis")?;
+    args.finish()?;
+    self
+      .watchdog
+      .set_timeout(millis)
+      .map_err(|_| CommandError::OutOfRange("millis"))
   }
 
   #[cfg(feature = "rpi3")]
@@ -334,8 +444,6 @@ impl<'a> Shell<'a> {
       None => println!("Remaining time: N/A"),
     }
   }
-
-  // todo: implement watchdog subcommands to enable/disable/feed/change timeout
 }
 
 fn print_fp_support(label: &str, support: FpSupport) {
