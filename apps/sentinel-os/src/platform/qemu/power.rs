@@ -1,11 +1,12 @@
 use crate::{
-  arch::aarch64::cpu::{self, mask_exceptions},
+  arch::aarch64::cpu::{self, data_sync_barrier, mask_exceptions},
   drivers::{psci, uart},
 };
 
 fn prepare_power_transition() {
   uart::flush();
   mask_exceptions();
+  data_sync_barrier();
 }
 
 pub fn reboot() -> ! {
@@ -21,7 +22,8 @@ pub fn shutdown() -> ! {
 }
 
 pub fn halt() -> ! {
-  prepare_power_transition();
+  uart::flush();
+  data_sync_barrier();
 
   cpu::halt()
 }
