@@ -70,7 +70,6 @@ pub fn init_interrupts() {
   bcm2836_irq::route_gpu_irq_to_core0();
 
   alarm::cancel();
-  alarm::reset_notification();
 
   bcm2836_irq::enable_physical_timer_irq();
 

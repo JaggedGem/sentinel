@@ -57,7 +57,6 @@ pub fn init_interrupts() {
 
   gic::init();
   alarm::cancel();
-  alarm::reset_notification();
 
   gic::target_cpu0(UART_IRQ);
   for id in [PHYSICAL_TIMER_IRQ, UART_IRQ] {
