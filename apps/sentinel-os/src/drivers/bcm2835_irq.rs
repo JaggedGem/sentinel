@@ -10,7 +10,6 @@ const IRQ_PENDING_2: usize = IRQ_BASE + 0x208; // Pending interrupts 32–63
 const FIQ_CONTROL: usize = IRQ_BASE + 0x20C; // FIQ selection and enable
 const ENABLE_IRQS_1: usize = IRQ_BASE + 0x210; // Enable interrupts 0–31
 const ENABLE_IRQS_2: usize = IRQ_BASE + 0x214; // Enable interrupts 32–63
-const ENABLE_BASIC_IRQS: usize = IRQ_BASE + 0x218; // Enable basic interrupts
 const DISABLE_IRQS_1: usize = IRQ_BASE + 0x21C; // Disable interrupts 0–31
 const DISABLE_IRQS_2: usize = IRQ_BASE + 0x220; // Disable interrupts 32–63
 const DISABLE_BASIC_IRQS: usize = IRQ_BASE + 0x224; // Disable basic interrupts
@@ -54,6 +53,7 @@ pub fn enable_interrupt(id: u32) {
 }
 
 /// Disables a peripheral interrupt. IDs outside `0..=63` panic.
+#[allow(dead_code, reason = "Required for future peripheral IRQ management")]
 pub fn disable_interrupt(id: u32) {
   let (register, mask) = peripheral_irq_bit(id, DISABLE_IRQS_1, DISABLE_IRQS_2);
 

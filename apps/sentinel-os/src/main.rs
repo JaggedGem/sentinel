@@ -18,7 +18,7 @@ use drivers::uart;
 #[cfg(feature = "rpi3")]
 use crate::drivers::bcm2835_pm::Watchdog;
 use crate::{
-  arch::aarch64::{exceptions, timer},
+  arch::aarch64::{cpu, exceptions, timer},
   platform::interrupts::init_interrupts,
   shell::Shell,
   time::Clock,
@@ -65,9 +65,10 @@ pub extern "C" fn kernel_main() -> ! {
 
 #[panic_handler]
 fn panic(info: &PanicInfo) -> ! {
-  println!("\nKERNEL PANIC: {}", info);
+  cpu::mask_exceptions();
 
-  loop {
-    core::hint::spin_loop();
-  }
+  println!("\nKERNEL PANIC: {}", info);
+  uart::flush();
+
+  cpu::halt()
 }
