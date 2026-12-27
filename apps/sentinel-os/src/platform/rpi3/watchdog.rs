@@ -197,6 +197,10 @@ pub fn status() -> WatchdogStatus {
   })
 }
 
+/// Configures the hardware watchdog to perform an intentional reset.
+///
+/// The caller must prepare the power transition and mask
+/// exceptions before invoking this function.
 pub(super) fn force_reset(kind: ResetKind) -> ! {
   WATCHDOG.with(|slot| {
     let wdog = slot
