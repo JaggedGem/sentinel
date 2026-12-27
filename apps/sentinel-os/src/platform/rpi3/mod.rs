@@ -2,6 +2,7 @@ pub mod hardware;
 pub mod interrupts;
 pub mod power;
 pub mod revision;
+pub mod watchdog;
 
 use core::ptr::{read_volatile, write_volatile};
 
