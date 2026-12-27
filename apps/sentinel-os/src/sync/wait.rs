@@ -81,6 +81,10 @@ pub fn wait_for<T>(condition: impl FnMut() -> Option<T>) -> T {
   wait_internal(None, condition).unwrap()
 }
 
+/// Waits until the condition succeeds or the absolute deadline expires.
+///
+/// If both occur, the condition takes priority.
+/// Returns None if the deadline expires before the condition succeeds.
 pub fn wait_for_until<T>(deadline: u64, condition: impl FnMut() -> Option<T>) -> Option<T> {
   wait_internal(Some(deadline), condition)
 }

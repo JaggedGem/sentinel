@@ -6,7 +6,7 @@ use crate::{
   sync::critical_section,
 };
 
-/// Replaces the current alarm and clears its completion notification.
+/// Replaces the current alarm with a new absolute deadline.
 pub fn arm(deadline: u64) {
   critical_section::with(|| {
     disarm();
@@ -15,8 +15,7 @@ pub fn arm(deadline: u64) {
   });
 }
 
-/// Disarms the comparator and discards pending IRQs. A completed alarm's
-/// notification remains available until explicitly reset or rearmed.
+/// Disarms the comparator and discards pending timer IRQs.
 pub fn cancel() {
   critical_section::with(disarm);
 }
@@ -30,8 +29,8 @@ fn disarm() {
 }
 
 pub fn handle_interrupt() {
-  // A stale GIC request can arrive after rearming. Only signal completion
-  // if the currently enabled comparator has actually reached its deadline.
+  // A stale timer interrupt can arrive after rearming.
+  // Only disarm the comparator if the current alarm has expired.
   if timer::is_expired() {
     disarm();
   }

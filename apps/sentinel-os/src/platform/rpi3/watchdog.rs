@@ -68,6 +68,10 @@ pub fn init(clock: &Clock) {
   })
 }
 
+/// Services the watchdog when its feeding deadline becomes due.
+///
+/// Must only be called from normal foreground execution,
+/// never from interrupt or exception handlers.
 pub fn service() {
   WATCHDOG.with(|slot| {
     let Some(watchdog) = slot.as_mut() else {
