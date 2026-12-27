@@ -16,7 +16,8 @@ use core::panic::PanicInfo;
 use drivers::uart;
 
 #[cfg(feature = "rpi3")]
-use crate::drivers::bcm2835_pm::Watchdog;
+use crate::platform::watchdog;
+
 use crate::{
   arch::aarch64::{cpu, exceptions, timer},
   platform::interrupts::init_interrupts,
@@ -25,9 +26,6 @@ use crate::{
 };
 
 global_asm!(include_str!("arch/aarch64/boot.s"));
-
-#[cfg(feature = "rpi3")]
-const WATCHDOG_TIMEOUT_MILLIS: u32 = 10_000;
 
 #[unsafe(no_mangle)]
 pub extern "C" fn kernel_main() -> ! {
@@ -40,10 +38,6 @@ pub extern "C" fn kernel_main() -> ! {
 
   let clock = Clock::new();
 
-  // todo: enable the watchdog and handle edge cases
-  #[cfg(feature = "rpi3")]
-  let mut watchdog = Watchdog::new(WATCHDOG_TIMEOUT_MILLIS).expect("Invalid watchdog timeout");
-
   timer::disable();
 
   init_interrupts();
@@ -54,11 +48,10 @@ pub extern "C" fn kernel_main() -> ! {
   println!("Kernel version: {}\n\n", env!("CARGO_PKG_VERSION"));
   println!("Timer frequency: {} Hz", clock.frequency());
 
-  let mut shell = Shell::new(
-    &clock,
-    #[cfg(feature = "rpi3")]
-    &mut watchdog,
-  );
+  #[cfg(feature = "rpi3")]
+  watchdog::init(&clock);
+
+  let mut shell = Shell::new(&clock);
 
   shell.run();
 }

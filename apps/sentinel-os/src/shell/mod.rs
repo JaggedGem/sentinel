@@ -5,8 +5,6 @@ mod hardware;
 
 use core::{fmt, time::Duration};
 
-#[cfg(feature = "rpi3")]
-use crate::drivers::bcm2835_pm::Watchdog;
 use crate::{
   arch::aarch64::{
     cpu::{
@@ -15,7 +13,8 @@ use crate::{
     cpuid::{FpSupport, parse_isar0_crypto, parse_midr, parse_mmfr0, parse_mpidr, parse_pfr0},
   },
   console::read_line,
-  platform, print, println,
+  platform::{self, watchdog},
+  print, println,
   shell::{
     args::Args,
     error::{CommandError, CommandResult},
@@ -86,8 +85,6 @@ impl<'a> Command<'a> {
 
 pub struct Shell<'a> {
   clock: &'a Clock,
-  #[cfg(feature = "rpi3")]
-  watchdog: &'a mut Watchdog,
 }
 
 impl<'a> Shell<'a> {
@@ -135,14 +132,14 @@ impl<'a> Shell<'a> {
       "Show the current status (default)",
       Shell::watchdog,
     ),
-    Command::simple("enable", "Start the watchdog timer", |shell| {
-      shell.watchdog.enable()
+    Command::simple("enable", "Start the watchdog timer", |_| {
+      watchdog::enable();
     }),
-    Command::simple("disable", "Stop the watchdog timer", |shell| {
-      shell.watchdog.disable()
+    Command::simple("disable", "Stop the watchdog timer", |_| {
+      watchdog::disable();
     }),
-    Command::simple("feed", "Reload the watchdog timer", |shell| {
-      shell.watchdog.feed()
+    Command::simple("feed", "Reload the watchdog timer", |_| {
+      watchdog::feed();
     }),
     Command::with_args(
       "timeout <millis>",
@@ -151,16 +148,14 @@ impl<'a> Shell<'a> {
     ),
   ];
 
-  pub fn new(clock: &'a Clock, #[cfg(feature = "rpi3")] watchdog: &'a mut Watchdog) -> Self {
-    Self {
-      clock,
-      #[cfg(feature = "rpi3")]
-      watchdog,
-    }
+  pub fn new(clock: &'a Clock) -> Self {
+    Self { clock }
   }
 
   pub fn run(&mut self) -> ! {
     loop {
+      watchdog::service();
+
       print!("sentinel> ");
       let mut buf = [0u8; 128];
 
@@ -169,6 +164,8 @@ impl<'a> Shell<'a> {
       let slice: &[u8] = &buf[..written];
 
       self.cmd(slice);
+
+      watchdog::service();
 
       println!()
     }
@@ -383,10 +380,7 @@ impl<'a> Shell<'a> {
     }
 
     self.clock.sleep(Duration::from_millis(millis));
-    crate::platform::power::reboot(
-      #[cfg(feature = "rpi3")]
-      self.watchdog,
-    )
+    crate::platform::power::reboot()
   }
 
   fn shutdown(&mut self, args: &mut Args<'_>) -> CommandResult<!> {
@@ -399,19 +393,13 @@ impl<'a> Shell<'a> {
 
     self.clock.sleep(Duration::from_millis(millis));
 
-    crate::platform::power::shutdown(
-      #[cfg(feature = "rpi3")]
-      self.watchdog,
-    )
+    crate::platform::power::shutdown()
   }
 
   fn halt(&self) -> ! {
     use crate::platform;
 
-    platform::power::halt(
-      #[cfg(feature = "rpi3")]
-      self.watchdog,
-    )
+    platform::power::halt()
   }
 
   #[cfg(feature = "rpi3")]
@@ -426,28 +414,34 @@ impl<'a> Shell<'a> {
   fn watchdog_timeout(&mut self, args: &mut Args<'_>) -> CommandResult<()> {
     let millis = args.parse::<u32>("millis")?;
     args.finish()?;
-    self
-      .watchdog
-      .set_timeout(millis)
-      .map_err(|_| CommandError::OutOfRange("millis"))
+    watchdog::set_timeout(millis).map_err(|_| CommandError::OutOfRange("millis"))
   }
 
   #[cfg(feature = "rpi3")]
   fn watchdog(&self) {
-    println!(
-      "Status: {}",
-      if self.watchdog.is_running() {
-        "Enabled"
-      } else {
-        "Disabled"
-      }
-    );
-    println!("Configured timeout: {} ms", self.watchdog.timeout_millis());
-    let remaining = self.watchdog.remaining_millis();
+    use crate::platform::watchdog::WatchdogStatus;
 
-    match remaining {
-      Some(val) => println!("Remaining time: {val} ms"),
-      None => println!("Remaining time: N/A"),
+    match watchdog::status() {
+      WatchdogStatus::Uninitialized => {
+        println!("Status: Uninitialized");
+      }
+      WatchdogStatus::Disabled { timeout_millis } => {
+        println!("Status: Disabled");
+        println!("Configured timeout: {} ms", timeout_millis);
+      }
+      WatchdogStatus::Enabled {
+        timeout_millis,
+        remaining_millis,
+        next_feed_in_ticks,
+      } => {
+        println!("Status: Enabled");
+        println!("Configured timeout: {} ms", timeout_millis);
+        println!("Remaining time: {} ms", remaining_millis);
+        println!(
+          "Next feed in: {} ms",
+          self.clock.ticks_to_duration(next_feed_in_ticks).as_millis()
+        );
+      }
     }
   }
 

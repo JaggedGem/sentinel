@@ -1,7 +1,10 @@
 use core::time::Duration;
 
 use crate::{
-  arch::aarch64::timer,
+  arch::aarch64::{
+    cpu::{self, data_sync_barrier},
+    timer,
+  },
   drivers::bcm2835_pm::{Watchdog, WatchdogError},
   sync::critical_section::IrqMutex,
   time::Clock,
@@ -10,6 +13,7 @@ use crate::{
 const DEFAULT_TIMEOUT_MILLIS: u32 = 10_000;
 const MIN_TIMEOUT_MILLIS: u32 = 5_000;
 const FEED_INTERVAL_MILLIS: u32 = 1_000;
+const RESET_TIMEOUT_MILLIS: u32 = 1;
 
 pub enum WatchdogStatus {
   Uninitialized,
@@ -21,6 +25,11 @@ pub enum WatchdogStatus {
     remaining_millis: u32,
     next_feed_in_ticks: u64,
   },
+}
+
+pub(super) enum ResetKind {
+  Reboot,
+  FirmwareHalt,
 }
 
 struct WatchdogState {
@@ -186,4 +195,35 @@ pub fn status() -> WatchdogStatus {
       },
     }
   })
+}
+
+pub(super) fn force_reset(kind: ResetKind) -> ! {
+  WATCHDOG.with(|slot| {
+    let wdog = slot
+      .as_mut()
+      .expect("Tried to force a reset before initialization");
+
+    wdog.device.disable();
+
+    wdog.next_feed_deadline = None;
+
+    match kind {
+      ResetKind::FirmwareHalt => {
+        wdog.device.request_firmware_halt();
+        data_sync_barrier();
+      }
+      ResetKind::Reboot => {}
+    }
+
+    wdog
+      .device
+      .set_timeout(RESET_TIMEOUT_MILLIS)
+      .expect("Invalid reset timeout");
+
+    wdog.device.enable();
+  });
+
+  data_sync_barrier();
+
+  cpu::halt();
 }
