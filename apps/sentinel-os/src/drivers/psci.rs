@@ -13,8 +13,14 @@ fn call(function_id: u32, arg0: u64, arg1: u64, arg2: u64) -> u64 {
   result
 }
 
-pub fn version() -> u32 {
-  call(PSCI_VERSION, 0, 0, 0) as u32
+pub fn version() -> Result<u32, i32> {
+  // PSCI_VERSION was introduced in v0.2 and returns a 31-bit version.
+  let result = call(PSCI_VERSION, 0, 0, 0) as i32;
+  if result < 2 {
+    return Err(result);
+  }
+
+  Ok(result as u32)
 }
 
 pub fn system_off() -> ! {

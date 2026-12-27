@@ -17,13 +17,6 @@ pub fn current_el() -> u8 {
 pub fn halt() -> ! {
   mask_exceptions();
 
-  unsafe {
-    asm!(
-      "msr DAIFSet, #0xf",
-      options(nomem, nostack, preserves_flags)
-    );
-  }
-
   loop {
     unsafe {
       asm!("wfe", options(nomem, nostack, preserves_flags));

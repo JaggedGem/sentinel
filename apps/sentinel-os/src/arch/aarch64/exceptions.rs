@@ -2,6 +2,7 @@ use core::arch::{asm, global_asm};
 
 use crate::{
   arch::aarch64::cpu::{halt, mask_exceptions},
+  drivers::uart,
   println,
 };
 
@@ -144,6 +145,8 @@ fn fatal_exception(message: &str, ctx: &ExceptionContext) -> ! {
 
   println!();
   println!("Kernel halted.");
+
+  uart::flush();
 
   halt()
 }

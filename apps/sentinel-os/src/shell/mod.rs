@@ -461,13 +461,18 @@ impl<'a> Shell<'a> {
     {
       use crate::drivers::psci;
 
-      let version = psci::version();
-      println!(
-        "Power management: {} v{}.{}",
-        platform::POWER_MANAGEMENT,
-        version >> 16,
-        version & 0xFFFF
-      );
+      match psci::version() {
+        Ok(version) => println!(
+          "Power management: {} v{}.{}",
+          platform::POWER_MANAGEMENT,
+          version >> 16,
+          version & 0xFFFF
+        ),
+        Err(result) => println!(
+          "Power management: {} (version unavailable, PSCI_VERSION returned {result})",
+          platform::POWER_MANAGEMENT
+        ),
+      }
     }
   }
 }
