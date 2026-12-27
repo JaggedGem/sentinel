@@ -15,10 +15,13 @@ const DISABLE_IRQS_1: usize = IRQ_BASE + 0x21C; // Disable interrupts 0–31
 const DISABLE_IRQS_2: usize = IRQ_BASE + 0x220; // Disable interrupts 32–63
 const DISABLE_BASIC_IRQS: usize = IRQ_BASE + 0x224; // Disable basic interrupts
 
+// Basic pending bits 8–20 report bank summaries and peripheral IRQ shortcuts.
+pub const BASIC_IRQ_MASK: u32 = 0xFF;
+
 pub fn init() {
   // disable all peripheral interrupts
   unsafe {
-    write_volatile(DISABLE_BASIC_IRQS as *mut u32, 0xFF);
+    write_volatile(DISABLE_BASIC_IRQS as *mut u32, BASIC_IRQ_MASK);
     write_volatile(DISABLE_IRQS_1 as *mut u32, u32::MAX);
     write_volatile(DISABLE_IRQS_2 as *mut u32, u32::MAX);
   }
@@ -61,11 +64,12 @@ pub fn disable_interrupt(id: u32) {
   data_sync_barrier();
 }
 
-/// Checks whether a peripheral interrupt is pending. IDs outside `0..=63` panic.
-pub fn is_pending(id: u32) -> bool {
-  let (register, mask) = peripheral_irq_bit(id, IRQ_PENDING_1, IRQ_PENDING_2);
-
-  let pending = unsafe { read_volatile(register as *const u32) };
-
-  pending & mask != 0
+pub fn pending_bank_1() -> u32 {
+  unsafe { read_volatile(IRQ_PENDING_1 as *const u32) }
+}
+pub fn pending_bank_2() -> u32 {
+  unsafe { read_volatile(IRQ_PENDING_2 as *const u32) }
+}
+pub fn basic_pending() -> u32 {
+  unsafe { read_volatile(IRQ_BASIC_PENDING as *const u32) }
 }

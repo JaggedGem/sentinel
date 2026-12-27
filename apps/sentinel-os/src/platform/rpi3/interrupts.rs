@@ -5,22 +5,68 @@ use crate::{
   time::alarm,
 };
 
+const EXPECTED_LOCAL_IRQ_SOURCES: u32 =
+  bcm2836_irq::CNTPNSIRQ_MASK | bcm2836_irq::GPU_IRQ_SOURCE_MASK;
+
 const UART_IRQ: u32 = 57;
+const UART_IRQ_MASK: u32 = 1 << (UART_IRQ - 32);
+const EXPECTED_BANK_1_IRQS: u32 = 0;
+const EXPECTED_BANK_2_IRQS: u32 = UART_IRQ_MASK;
+const EXPECTED_BASIC_IRQS: u32 = 0;
 
 #[unsafe(no_mangle)]
 extern "C" fn irq_handler(_context: &ExceptionContext) {
-  if bcm2836_irq::physical_timer_pending() {
+  let sources = bcm2836_irq::pending_sources();
+
+  let unexpected_sources = sources & !EXPECTED_LOCAL_IRQ_SOURCES;
+  if unexpected_sources != 0 {
+    let basic_pending = bcm2835_irq::basic_pending();
+    let pending_bank_1 = bcm2835_irq::pending_bank_1();
+    let pending_bank_2 = bcm2835_irq::pending_bank_2();
+
+    panic!(
+      "Unexpected local IRQ on core 0\n\
+       BCM2836 local sources: {sources:#010X}\n\
+       Unexpected local bits: {unexpected_sources:#010X}\n\
+       BCM2835 basic pending: {basic_pending:#010X}\n\
+       BCM2835 pending bank 1 (IRQs 0-31): {pending_bank_1:#010X}\n\
+       BCM2835 pending bank 2 (IRQs 32-63): {pending_bank_2:#010X}"
+    );
+  }
+
+  if bcm2836_irq::physical_timer_pending(sources) {
     alarm::handle_interrupt();
   }
 
-  if bcm2836_irq::gpu_irq_pending() && bcm2835_irq::is_pending(UART_IRQ) {
-    uart::handle_interrupt();
-    data_sync_barrier();
+  if bcm2836_irq::gpu_irq_pending(sources) {
+    let basic_pending = bcm2835_irq::basic_pending();
+    let pending_bank_1 = bcm2835_irq::pending_bank_1();
+    let pending_bank_2 = bcm2835_irq::pending_bank_2();
+
+    let unexpected_bank_1 = pending_bank_1 & !EXPECTED_BANK_1_IRQS;
+    let unexpected_bank_2 = pending_bank_2 & !EXPECTED_BANK_2_IRQS;
+    let unexpected_basic = basic_pending & bcm2835_irq::BASIC_IRQ_MASK & !EXPECTED_BASIC_IRQS;
+
+    if pending_bank_2 & UART_IRQ_MASK != 0 {
+      uart::handle_interrupt();
+      data_sync_barrier();
+    }
+
+    if unexpected_bank_1 != 0 || unexpected_bank_2 != 0 || unexpected_basic != 0 {
+      panic!(
+        "Unexpected peripheral IRQ on core 0\n\
+         BCM2836 local sources: {sources:#010X}\n\
+         BCM2835 basic pending: {basic_pending:#010X} (unexpected: {unexpected_basic:#010X})\n\
+         BCM2835 pending bank 1 (IRQs 0-31): {pending_bank_1:#010X} (unexpected: {unexpected_bank_1:#010X})\n\
+         BCM2835 pending bank 2 (IRQs 32-63): {pending_bank_2:#010X} (unexpected: {unexpected_bank_2:#010X})"
+      );
+    }
   }
 }
 
 pub fn init_interrupts() {
   bcm2835_irq::init();
+  bcm2836_irq::init();
   bcm2836_irq::route_gpu_irq_to_core0();
 
   alarm::cancel();
