@@ -1,8 +1,10 @@
 use core::sync::atomic::{AtomicBool, Ordering};
 
+#[cfg(feature = "qemu-virt")]
+use crate::drivers::gic::{self, PHYSICAL_TIMER_IRQ};
+
 use crate::{
   arch::aarch64::{cpu::data_sync_barrier, timer},
-  drivers::gic::{self, PHYSICAL_TIMER_IRQ},
   sync::critical_section,
 };
 
@@ -29,6 +31,8 @@ pub fn cancel() {
 fn disarm() {
   timer::disable();
   data_sync_barrier();
+
+  #[cfg(feature = "qemu-virt")]
   gic::clear_pending(PHYSICAL_TIMER_IRQ);
 }
 

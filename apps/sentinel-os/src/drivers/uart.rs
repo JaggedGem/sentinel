@@ -11,13 +11,13 @@ const UARTIBRD: usize = UART_BASE + 0x24;
 const UARTFBRD: usize = UART_BASE + 0x28;
 const UARTLCR_H: usize = UART_BASE + 0x2C;
 const UARTCR: usize = UART_BASE + 0x30;
-#[cfg(feature = "qemu-virt")]
 const UARTIFLS: usize = UART_BASE + 0x34;
 const UARTIMSC: usize = UART_BASE + 0x38;
 const UARTICR: usize = UART_BASE + 0x44;
 
 const FR_TXFF: u32 = 1 << 5;
 const FR_RXFE: u32 = 1 << 4;
+const FR_BUSY: u32 = 1 << 3;
 
 const BAUD_RATE: u32 = 115_200;
 
@@ -32,7 +32,7 @@ pub fn init() {
     write_volatile(UARTCR as *mut u32, 0);
 
     // Wait for any ongoing transmission to finish.
-    while read_volatile(UARTFR as *const u32) & (1 << 3) != 0 {
+    while read_volatile(UARTFR as *const u32) & FR_BUSY != 0 {
       core::hint::spin_loop();
     }
 
@@ -44,7 +44,6 @@ pub fn init() {
     write_volatile(UARTICR as *mut u32, 0x7FF);
 
     // RX watermark at 1/8 of the FIFO and TX watermark at 1/2.
-    #[cfg(feature = "qemu-virt")]
     write_volatile(UARTIFLS as *mut u32, 0b010);
 
     // Configure baud rate.
@@ -57,6 +56,14 @@ pub fn init() {
 
     // Enable UART, TX and RX.
     write_volatile(UARTCR as *mut u32, (1 << 0) | (1 << 8) | (1 << 9));
+  }
+}
+
+pub fn flush() {
+  unsafe {
+    while read_volatile(UARTFR as *const u32) & FR_BUSY != 0 {
+      core::hint::spin_loop();
+    }
   }
 }
 
@@ -129,26 +136,12 @@ macro_rules! format {
     };
 }
 
-#[cfg(feature = "rpi3")]
-pub fn read_byte() -> u8 {
-  unsafe {
-    while read_volatile(UARTFR as *const u32) & FR_RXFE != 0 {
-      core::hint::spin_loop();
-    }
-
-    read_volatile(UARTDR as *const u32) as u8
-  }
-}
-
-#[cfg(feature = "qemu-virt")]
 pub use rx::{enable_rx_interrupts, handle_interrupt, rx_stats, try_read};
 
-#[cfg(feature = "qemu-virt")]
 pub fn read_byte() -> u8 {
   crate::sync::wait::wait_for(try_read)
 }
 
-#[cfg(feature = "qemu-virt")]
 mod rx {
   use super::{
     FR_RXFE, UART_BASE, UARTDR, UARTFR, UARTICR, UARTIMSC, read_volatile, write_volatile,
@@ -165,7 +158,7 @@ mod rx {
   const RX_INTERRUPTS: u32 = RX_INTERRUPT | RX_TIMEOUT_INTERRUPT | ERROR_INTERRUPTS;
 
   const RX_CAPACITY: usize = 256;
-  const FIFO_DEPTH: usize = 32;
+  const MAX_RX_BYTES_PER_IRQ: usize = 32;
 
   #[derive(Clone, Copy)]
   pub struct RxStats {
@@ -210,7 +203,7 @@ mod rx {
 
       // Reading below the watermark clears RX. Reading to empty clears RT.
       // Leave new arrivals to assert their own IRQ if this batch reaches its limit.
-      for _ in 0..FIFO_DEPTH {
+      for _ in 0..MAX_RX_BYTES_PER_IRQ {
         if unsafe { read_volatile(UARTFR as *const u32) } & FR_RXFE != 0 {
           break;
         }

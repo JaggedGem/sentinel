@@ -1,0 +1,140 @@
+use super::{
+  MAILBOX_BASE, PERIPHERAL_BASE, VIDEOCORE_RAM_ALIAS,
+  revision::{BoardRevision, decode_revision},
+};
+use crate::{
+  drivers::bcm2835_mailbox::Mailbox,
+  firmware::rpi_property::{self, Error},
+  sync::critical_section::IrqMutex,
+  time::Clock,
+};
+
+// Only CPU 0 runs the shell. Masking local IRQs gives it exclusive ownership
+// without load-exclusive/store-exclusive instructions, which can fault on the
+// Cortex-A53 with the kernel's MMU-off memory attributes.
+// SAFETY: The static is the sole mailbox owner and lives at an identity-mapped
+// address in low RAM for the lifetime of the kernel.
+static MAILBOX: IrqMutex<Mailbox> =
+  IrqMutex::new(unsafe { Mailbox::new(MAILBOX_BASE, VIDEOCORE_RAM_ALIAS, PERIPHERAL_BASE) });
+
+const GET_FIRMWARE_REVISION: u32 = 0x0000_0001;
+const GET_BOARD_MODEL: u32 = 0x0001_0001;
+const GET_BOARD_REVISION: u32 = 0x0001_0002;
+const GET_BOARD_SERIAL: u32 = 0x0001_0004;
+const GET_ARM_MEMORY: u32 = 0x0001_0005;
+const GET_VC_MEMORY: u32 = 0x0001_0006;
+
+const GET_CLOCK_RATE: u32 = 0x0003_0002;
+const GET_VOLTAGE: u32 = 0x0003_0003;
+const GET_MAX_CLOCK_RATE: u32 = 0x0003_0004;
+const GET_TEMPERATURE: u32 = 0x0003_0006;
+const GET_MIN_CLOCK_RATE: u32 = 0x0003_0007;
+const GET_THROTTLED: u32 = 0x0003_0046;
+const GET_CLOCK_RATE_MEASURED: u32 = 0x0003_0047;
+const ARM_CLOCK_ID: u32 = 3;
+const SOC_TEMPERATURE_ID: u32 = 0;
+
+pub struct MemoryRegion {
+  pub base: u32,
+  pub size_bytes: u32,
+}
+
+pub struct BoardInfo {
+  pub firmware_model: Result<u32, Error>,
+  pub revision: Result<(u32, BoardRevision), Error>,
+  pub serial: Result<u64, Error>,
+  pub arm_memory: Result<MemoryRegion, Error>,
+  pub videocore_memory: Result<MemoryRegion, Error>,
+  pub firmware_revision: Result<u32, Error>,
+}
+
+pub fn board_info(clock: &Clock) -> BoardInfo {
+  BoardInfo {
+    firmware_model: property_word(clock, GET_BOARD_MODEL, &[]),
+    revision: property_word(clock, GET_BOARD_REVISION, &[]).map(|raw| (raw, decode_revision(raw))),
+    serial: property(clock, GET_BOARD_SERIAL, &[])
+      .map(|[low, high]| (u64::from(high) << 32) | u64::from(low)),
+    arm_memory: memory_region(clock, GET_ARM_MEMORY),
+    videocore_memory: memory_region(clock, GET_VC_MEMORY),
+    firmware_revision: property_word(clock, GET_FIRMWARE_REVISION, &[]),
+  }
+}
+
+fn memory_region(clock: &Clock, tag: u32) -> Result<MemoryRegion, Error> {
+  property(clock, tag, &[]).map(|[base, size_bytes]| MemoryRegion { base, size_bytes })
+}
+
+pub struct ThrottleStatus(pub u32);
+
+impl ThrottleStatus {
+  pub fn flags(&self) -> [(&'static str, bool, bool); 4] {
+    [
+      (0, "Undervoltage"),
+      (1, "ARM frequency capped"),
+      (2, "Throttling"),
+      (3, "Soft temperature limit"),
+    ]
+    .map(|(bit, name)| {
+      (
+        name,
+        self.0 & (1 << bit) != 0,
+        self.0 & (1 << (bit + 16)) != 0,
+      )
+    })
+  }
+}
+
+pub struct Sensors {
+  pub temperature_millicelsius: Result<i32, Error>,
+  pub requested_clock_hz: Result<u32, Error>,
+  pub measured_clock_hz: Result<u32, Error>,
+  pub min_clock_hz: Result<u32, Error>,
+  pub max_clock_hz: Result<u32, Error>,
+  pub throttled: Result<ThrottleStatus, Error>,
+  pub voltages_microvolts: [(&'static str, Result<u32, Error>); 4],
+}
+
+pub fn sensors(clock: &Clock) -> Sensors {
+  Sensors {
+    temperature_millicelsius: indexed_property(clock, GET_TEMPERATURE, SOC_TEMPERATURE_ID)
+      .map(|value| value as i32),
+    requested_clock_hz: arm_clock(clock, GET_CLOCK_RATE),
+    measured_clock_hz: arm_clock(clock, GET_CLOCK_RATE_MEASURED),
+    min_clock_hz: arm_clock(clock, GET_MIN_CLOCK_RATE),
+    max_clock_hz: arm_clock(clock, GET_MAX_CLOCK_RATE),
+    // A zero request mask leaves firmware's historical flags intact.
+    throttled: property_word(clock, GET_THROTTLED, &[0]).map(ThrottleStatus),
+    voltages_microvolts: [(1, "Core"), (2, "SDRAM C"), (3, "SDRAM P"), (4, "SDRAM I")].map(
+      |(id, label)| {
+        let voltage = indexed_property(clock, GET_VOLTAGE, id).and_then(|value| match value {
+          0 | 0x8000_0000 => Err(Error::Unsupported),
+          _ => Ok(value),
+        });
+        (label, voltage)
+      },
+    ),
+  }
+}
+
+fn arm_clock(clock: &Clock, tag: u32) -> Result<u32, Error> {
+  match indexed_property(clock, tag, ARM_CLOCK_ID)? {
+    0 => Err(Error::Unsupported),
+    rate => Ok(rate),
+  }
+}
+
+fn indexed_property(clock: &Clock, tag: u32, id: u32) -> Result<u32, Error> {
+  let [response_id, value] = property(clock, tag, &[id])?;
+  if response_id != id {
+    return Err(Error::InvalidResponse);
+  }
+  Ok(value)
+}
+
+fn property_word(clock: &Clock, tag: u32, input: &[u32]) -> Result<u32, Error> {
+  property(clock, tag, input).map(|[value]| value)
+}
+
+fn property<const N: usize>(clock: &Clock, tag: u32, input: &[u32]) -> Result<[u32; N], Error> {
+  MAILBOX.with(|mailbox| rpi_property::request(mailbox, clock, tag, input))
+}
