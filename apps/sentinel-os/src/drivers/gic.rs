@@ -17,7 +17,9 @@ const GICD_CTLR: usize = 0x000;
 const GICD_TYPER: usize = 0x004;
 const GICD_ISENABLER: usize = 0x100;
 const GICD_ICENABLER: usize = 0x180;
+const GICD_ISPENDR: usize = 0x200;
 const GICD_ICPENDR: usize = 0x280;
+const GICD_ISACTIVER: usize = 0x300;
 const GICD_ICACTIVER: usize = 0x380;
 const GICD_IPRIORITYR: usize = 0x400;
 const GICD_ITARGETSR: usize = 0x800;
@@ -30,6 +32,8 @@ const GICC_PMR: usize = 0x004;
 const GICC_BPR: usize = 0x008;
 const GICC_IAR: usize = 0x00C;
 const GICC_EOIR: usize = 0x010;
+const GICC_RPR: usize = 0x014;
+const GICC_HPPIR: usize = 0x018;
 
 // These addresses and register widths belong to the QEMU virt GICv2 MMIO ranges.
 #[inline]
@@ -58,10 +62,6 @@ fn write_cpu(offset: usize, value: u32) {
 
 pub fn enable_interrupt(id: u32) {
   write_peripheral_bit(GICD_ISENABLER, id);
-}
-
-pub fn disable_interrupt(id: u32) {
-  write_peripheral_bit(GICD_ICENABLER, id);
 }
 
 pub fn clear_pending(id: u32) {
@@ -106,9 +106,36 @@ pub struct AcknowledgedInterrupt {
   raw: u32,
 }
 
+pub struct InterruptDiagnostics {
+  pub iar: u32,
+  pub rpr: u32,
+  pub hppir: u32,
+  pub pmr: u32,
+  pub bank: u32,
+  pub enabled: u32,
+  pub pending: u32,
+  pub active: u32,
+}
+
 impl AcknowledgedInterrupt {
   pub fn id(&self) -> u32 {
     self.raw & 0x3FF
+  }
+
+  pub fn diagnostics(&self) -> InterruptDiagnostics {
+    let bank = self.id() / 32;
+    let offset = bank as usize * 4;
+
+    InterruptDiagnostics {
+      iar: self.raw,
+      rpr: read_cpu(GICC_RPR),
+      hppir: read_cpu(GICC_HPPIR),
+      pmr: read_cpu(GICC_PMR),
+      bank,
+      enabled: read_dist(GICD_ISENABLER + offset),
+      pending: read_dist(GICD_ISPENDR + offset),
+      active: read_dist(GICD_ISACTIVER + offset),
+    }
   }
 }
 
@@ -124,13 +151,6 @@ pub fn complete(interrupt: AcknowledgedInterrupt) {
   data_sync_barrier();
   write_cpu(GICC_EOIR, interrupt.raw);
   data_sync_barrier();
-}
-
-pub fn mask_unexpected(id: u32) {
-  // SGIs on virt are always enabled and have no device line to quiesce.
-  if id >= PPI_BASE {
-    disable_interrupt(id);
-  }
 }
 
 pub fn init() {

@@ -5,7 +5,7 @@ use crate::{
 };
 
 #[unsafe(no_mangle)]
-extern "C" fn irq_handler(_context: &ExceptionContext) {
+extern "C" fn irq_handler(context: &ExceptionContext) {
   let Some(interrupt) = gic::acknowledge() else {
     return;
   };
@@ -13,7 +13,36 @@ extern "C" fn irq_handler(_context: &ExceptionContext) {
   match interrupt.id() {
     gic::PHYSICAL_TIMER_IRQ => alarm::handle_interrupt(),
     gic::UART_IRQ => uart::handle_interrupt(),
-    id => gic::mask_unexpected(id),
+    id => {
+      let gic::InterruptDiagnostics {
+        iar,
+        rpr,
+        hppir,
+        pmr,
+        bank,
+        enabled,
+        pending,
+        active,
+      } = interrupt.diagnostics();
+      let first_id = bank * 32;
+      let last_id = first_id + 31;
+      let elr = context.elr;
+      let spsr = context.spsr;
+
+      panic!(
+        "Unexpected GIC interrupt ID {id} on core 0\n\
+         ELR_EL1 (return address): {elr:#018X}\n\
+         SPSR_EL1 (saved processor state): {spsr:#018X}\n\
+         GICC_IAR (acknowledged): {iar:#010X}\n\
+         GICC_RPR (running priority): {rpr:#04X}\n\
+         GICC_HPPIR (highest-priority pending): {hppir:#010X}\n\
+         GICC_PMR (priority mask): {pmr:#04X}\n\
+         GICD bank {bank} (IRQs {first_id}-{last_id}) after acknowledge\n\
+         Enabled: {enabled:#010X}\n\
+         Pending: {pending:#010X}\n\
+         Active: {active:#010X}"
+      );
+    }
   }
 
   gic::complete(interrupt);
