@@ -1,5 +1,6 @@
 pub mod interrupts;
 pub mod power;
+pub mod watchdog;
 
 pub const NAME: &str = "QEMU virt";
 pub const INTERRUPT_CONTROLLER: &str = "GICv2";

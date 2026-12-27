@@ -4,7 +4,7 @@ use core::hint::spin_loop;
 use core::time::Duration;
 
 use crate::arch::aarch64::timer;
-use crate::sync::wait::{assert_can_wait, wait_for};
+use crate::sync::wait::wait_for_until;
 
 const NANOS_PER_SECOND: u128 = 1_000_000_000;
 
@@ -69,11 +69,7 @@ impl Clock {
       return;
     }
 
-    assert_can_wait();
-
-    alarm::arm(self.deadline_after(duration));
-
-    wait_for(|| alarm::has_fired().then_some(()));
+    wait_for_until(self.deadline_after(duration), || None::<()>);
   }
 
   pub fn deadline_after(&self, duration: Duration) -> u64 {
