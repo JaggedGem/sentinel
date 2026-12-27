@@ -54,10 +54,7 @@ impl Clock {
     u64::try_from(ticks).expect("Duration too large")
   }
 
-  #[cfg_attr(
-    feature = "qemu-virt",
-    allow(dead_code, reason = "available for hardware delays")
-  )]
+  #[allow(dead_code, reason = "available for hardware delays")]
   pub fn delay(&self, duration: Duration) {
     let start = timer::counter();
     let ticks = self.duration_to_ticks(duration);

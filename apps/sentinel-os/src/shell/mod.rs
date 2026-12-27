@@ -103,7 +103,6 @@ impl<'a> Shell<'a> {
       Shell::sleep,
     ),
     Command::simple("fault", "Trigger a breakpoint", Shell::fault),
-    #[cfg(feature = "qemu-virt")]
     Command::simple("uart", "Show UART receive statistics", Shell::uart),
     #[cfg(feature = "rpi3")]
     Command::with_args(
@@ -349,7 +348,6 @@ impl<'a> Shell<'a> {
     println!("Hardware sensors: unavailable on QEMU virt");
   }
 
-  #[cfg(feature = "qemu-virt")]
   fn uart(&self) {
     let stats = crate::drivers::uart::rx_stats();
     println!(
