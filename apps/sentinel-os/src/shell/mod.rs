@@ -15,7 +15,7 @@ use crate::{
     cpuid::{FpSupport, parse_isar0_crypto, parse_midr, parse_mmfr0, parse_mpidr, parse_pfr0},
   },
   console::read_line,
-  print, println,
+  platform, print, println,
   shell::{
     args::Args,
     error::{CommandError, CommandResult},
@@ -104,25 +104,27 @@ impl<'a> Shell<'a> {
     ),
     Command::simple("fault", "Trigger a breakpoint", Shell::fault),
     Command::simple("uart", "Show UART receive statistics", Shell::uart),
-    #[cfg(feature = "rpi3")]
     Command::with_args(
       "reboot [millis]",
       "Restart after an optional delay",
       |shell, args| shell.reboot(args)?,
     ),
-    #[cfg(feature = "rpi3")]
     Command::with_args(
       "shutdown [millis]",
       "Shut down after an optional delay",
       |shell, args| shell.shutdown(args)?,
     ),
-    #[cfg(feature = "rpi3")]
     Command::simple("halt", "Halt the CPU", |shell| shell.halt()),
     #[cfg(feature = "rpi3")]
     Command::with_args(
       "watchdog [subcommand]",
       "Show or manage the watchdog",
       Shell::watchdog_command,
+    ),
+    Command::simple(
+      "platform",
+      "Show host platform information",
+      Shell::platform,
     ),
   ];
 
@@ -372,7 +374,6 @@ impl<'a> Shell<'a> {
     println!("\" was not found. Use \"help\" to see a list of available commands")
   }
 
-  #[cfg(feature = "rpi3")]
   fn reboot(&mut self, args: &mut Args<'_>) -> CommandResult<!> {
     let millis = args.parse_optional::<u64>("duration")?.unwrap_or(0);
     args.finish()?;
@@ -382,10 +383,12 @@ impl<'a> Shell<'a> {
     }
 
     self.clock.sleep(Duration::from_millis(millis));
-    crate::platform::power::reboot(self.watchdog)
+    crate::platform::power::reboot(
+      #[cfg(feature = "rpi3")]
+      self.watchdog,
+    )
   }
 
-  #[cfg(feature = "rpi3")]
   fn shutdown(&mut self, args: &mut Args<'_>) -> CommandResult<!> {
     let millis = args.parse_optional::<u64>("duration")?.unwrap_or(0);
     args.finish()?;
@@ -396,14 +399,19 @@ impl<'a> Shell<'a> {
 
     self.clock.sleep(Duration::from_millis(millis));
 
-    crate::platform::power::shutdown(self.watchdog)
+    crate::platform::power::shutdown(
+      #[cfg(feature = "rpi3")]
+      self.watchdog,
+    )
   }
 
-  #[cfg(feature = "rpi3")]
   fn halt(&self) -> ! {
     use crate::platform;
 
-    platform::power::halt(self.watchdog)
+    platform::power::halt(
+      #[cfg(feature = "rpi3")]
+      self.watchdog,
+    )
   }
 
   #[cfg(feature = "rpi3")]
@@ -440,6 +448,26 @@ impl<'a> Shell<'a> {
     match remaining {
       Some(val) => println!("Remaining time: {val} ms"),
       None => println!("Remaining time: N/A"),
+    }
+  }
+
+  fn platform(&self) {
+    println!("Platform: {}", platform::NAME);
+    println!("Interrupt controller: {}", platform::INTERRUPT_CONTROLLER);
+    #[cfg(feature = "rpi3")]
+    println!("Power management: {}", platform::POWER_MANAGEMENT);
+
+    #[cfg(feature = "qemu-virt")]
+    {
+      use crate::drivers::psci;
+
+      let version = psci::version();
+      println!(
+        "Power management: {} v{}.{}",
+        platform::POWER_MANAGEMENT,
+        version >> 16,
+        version & 0xFFFF
+      );
     }
   }
 }

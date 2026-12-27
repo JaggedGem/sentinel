@@ -5,7 +5,9 @@ pub mod revision;
 
 use core::ptr::{read_volatile, write_volatile};
 
-pub const NAME: &str = "Raspberry Pi 3";
+pub const NAME: &str = "Raspberry Pi 3B+";
+pub const INTERRUPT_CONTROLLER: &str = "BCM2835/BCM2836";
+pub const POWER_MANAGEMENT: &str = "BCM2835 watchdog";
 
 pub const PERIPHERAL_BASE: usize = 0x3F00_0000;
 
