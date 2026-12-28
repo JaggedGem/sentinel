@@ -1,12 +1,13 @@
 use core::iter::from_fn;
 
 use crate::memory::{
-  address::MemoryAddress,
+  PAGE_SIZE,
   region::{MemoryRegion, SubtractResult},
 };
 
 const MAX_RESERVATIONS: usize = 32;
 
+#[derive(Debug)]
 pub enum MemoryMapError {
   FullReservationsTable,
   OutsideRamBounds,
@@ -49,6 +50,7 @@ impl MemoryMapBuilder {
     }
   }
 
+  // a reservation should lie between the start and end of ram
   pub fn reserve(
     &mut self,
     region: MemoryRegion,
@@ -94,35 +96,11 @@ impl MemoryMap {
   }
 
   pub fn unavailable_size(&self) -> u64 {
-    let mut reservations = self.reservations();
-
-    let Some(first) = reservations.next() else {
-      return 0;
-    };
-
-    let mut current_start = first.region.start();
-    let mut current_end = first.region.end();
-    let mut total = 0u64;
-
-    for reservation in reservations {
-      if reservation.region.start() <= current_end {
-        current_end = reservation.region.end();
-        continue;
-      }
-
-      total += current_end.addr() - current_start.addr();
-
-      current_start = reservation.region.start();
-      current_end = reservation.region.end();
-    }
-
-    total += current_end.addr() - current_start.addr();
-
-    total
+    self.total_size() - self.usable_size()
   }
 
   pub fn usable_size(&self) -> u64 {
-    self.total_size() - self.unavailable_size()
+    self.usable_regions().map(|region| region.size()).sum()
   }
 
   pub fn usable_regions(&self) -> impl Iterator<Item = MemoryRegion> + '_ {
@@ -136,9 +114,10 @@ impl MemoryMap {
         match current.subtract(reservation.region) {
           SubtractResult::Empty => return None,
 
-          SubtractResult::Left(region) => {
-            return Some(region);
-          }
+          SubtractResult::Left(region) => match region.align_inward(PAGE_SIZE) {
+            Ok(val) => return Some(val),
+            Err(_) => continue,
+          },
 
           SubtractResult::Right(region) => {
             remaining = Some(region);
@@ -146,12 +125,21 @@ impl MemoryMap {
 
           SubtractResult::Split { left, right } => {
             remaining = Some(right);
-            return Some(left);
+            match left.align_inward(PAGE_SIZE) {
+              Ok(val) => return Some(val),
+              Err(_) => continue,
+            }
           }
         }
       }
 
-      remaining.take()
+      remaining
+        .take()
+        .and_then(|val| val.align_inward(PAGE_SIZE).ok())
     })
+  }
+
+  pub fn ram_region(&self) -> MemoryRegion {
+    self.ram
   }
 }
