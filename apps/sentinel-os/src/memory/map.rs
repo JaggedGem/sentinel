@@ -23,6 +23,19 @@ pub enum ReservationKind {
   Firmware,
 }
 
+impl core::fmt::Display for ReservationKind {
+  fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+    match self {
+      Self::AllocatorMetadata => write!(f, "Allocator metadata"),
+      Self::Boot => write!(f, "Boot"),
+      Self::Chainloader => write!(f, "Chainloader"),
+      Self::Firmware => write!(f, "Firmware"),
+      Self::Kernel => write!(f, "Kernel"),
+      Self::PageTables => write!(f, "Page tables"),
+    }
+  }
+}
+
 #[derive(Clone, Copy)]
 pub struct Reservation {
   pub region: MemoryRegion,
