@@ -6,6 +6,7 @@ mod console;
 mod drivers;
 #[cfg(feature = "rpi3")]
 mod firmware;
+mod memory;
 mod platform;
 mod shell;
 mod sync;
