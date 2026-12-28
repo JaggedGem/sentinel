@@ -1,12 +1,14 @@
+INCLUDE constants.ld
+
 ENTRY(_start)
 
-ASSERT(_start == 0x80000, "Invalid kernel entry address")
+ASSERT(_start == KERNEL_LOAD_ADDRESS, "Invalid kernel entry address")
 
 SECTIONS
 {
-  . = 0x00080000;
+  . = KERNEL_LOAD_ADDRESS;
 
-  .text : {
+  .text : ALIGN(PAGE_SIZE) {
     KEEP(*(.text.boot))
     KEEP(*(.text.exceptions))
     *(.text .text.*)

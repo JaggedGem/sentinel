@@ -1,8 +1,9 @@
 use core::arch::asm;
 
+use sentinel_layout::KERNEL_LOAD_ADDRESS;
+
 use crate::protocol;
 
-const KERNEL_LOAD_ADDRESS: usize = 0x0008_0000;
 const CHAINLOADER_ADDRESS: usize = 0x0200_0000;
 
 pub fn is_valid_kernel_size(size: u64) -> bool {

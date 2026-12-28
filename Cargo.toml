@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["apps/sentinel-chainloader", "apps/sentinel-os", "tools/sentinel-deploy"]
+members = ["apps/sentinel-chainloader", "apps/sentinel-os", "crates/sentinel-layout", "tools/sentinel-deploy"]
 default-members = ["apps/sentinel-chainloader", "apps/sentinel-os"]
 
 [workspace.package]
@@ -8,3 +8,4 @@ version = "0.1.0"
 edition = "2024"
 
 [workspace.dependencies]
+sentinel-layout = { path = "crates/sentinel-layout" }

@@ -157,19 +157,30 @@ checksum = "94143f37725109f92c262ed2cf5e59bce7498c01bcc1502d7b9afe439a4e9f49"
 [[package]]
 name = "sentinel-chainloader"
 version = "0.1.0"
+dependencies = [
+ "sentinel-layout",
+]
 
 [[package]]
 name = "sentinel-deploy"
 version = "0.1.0"
 dependencies = [
  "nix",
+ "sentinel-layout",
  "serialport",
  "tempfile",
 ]
 
 [[package]]
+name = "sentinel-layout"
+version = "0.1.0"
+
+[[package]]
 name = "sentinel-os"
 version = "0.1.0"
+dependencies = [
+ "sentinel-layout",
+]
 
 [[package]]
 name = "serialport"

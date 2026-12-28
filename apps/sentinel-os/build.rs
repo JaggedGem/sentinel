@@ -1,4 +1,6 @@
-use std::{env, path::PathBuf};
+use std::{env, fs, path::PathBuf};
+
+use sentinel_layout::{KERNEL_LOAD_ADDRESS, PAGE_SIZE, QEMU_RAM_BASE};
 
 fn main() {
   let platform = match (
@@ -14,6 +16,16 @@ fn main() {
     .join("linker")
     .join(format!("{platform}.ld"));
 
+  let out_dir = PathBuf::from(env::var_os("OUT_DIR").unwrap());
+  fs::write(
+    out_dir.join("constants.ld"),
+    format!(
+      "PAGE_SIZE = {PAGE_SIZE:#x};\nKERNEL_LOAD_ADDRESS = {KERNEL_LOAD_ADDRESS:#x};\nQEMU_RAM_BASE = {QEMU_RAM_BASE:#x};\n"
+    ),
+  )
+  .expect("Failed to write linker constants");
+
+  println!("cargo:rustc-link-search={}", out_dir.display());
   println!("cargo:rustc-link-arg=-T{}", linker_script.display());
 
   println!("cargo:rerun-if-changed={}", linker_script.display());

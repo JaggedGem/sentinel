@@ -1,17 +1,24 @@
+INCLUDE constants.ld
+
 ENTRY(_start)
 
 SECTIONS
 {
   /* Leave room for the QEMU virt device tree at the start of RAM. */
-  . = 0x40080000;
+  . = QEMU_RAM_BASE + KERNEL_LOAD_ADDRESS;
 
-  .text : {
+  __kernel_start = .;
+
+  .text : ALIGN(PAGE_SIZE) {
+    __text_start = .;
     KEEP(*(.text.boot))
     KEEP(*(.text.exceptions))
     *(.text .text.*)
+    __text_end = .;
   }
 
-  .rodata : {
+  .rodata : ALIGN(PAGE_SIZE) {
+    __rodata_start = .;
     *(.rodata .rodata.*)
   }
 
@@ -23,8 +30,12 @@ SECTIONS
     *(.eh_frame)
   }
 
-  .data : {
+  __rodata_end = .;
+
+  .data : ALIGN(PAGE_SIZE) {
+    __data_start = .;
     *(.data .data.*)
+    __data_end = .;
   }
 
   .bss (NOLOAD) : ALIGN(8) {
@@ -35,7 +46,12 @@ SECTIONS
     __bss_end = .;
   }
 
-  .boot_stack (NOLOAD) : {
+  .boot_stack (NOLOAD) :  ALIGN(16) {
+    __stack_start = .;
     KEEP(*(.boot_stack))
+    __stack_end = .;
+    . = ALIGN(PAGE_SIZE);
   }
+  
+  __kernel_end = .;
 }
