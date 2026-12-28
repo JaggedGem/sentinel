@@ -6,6 +6,7 @@ mod console;
 mod drivers;
 #[cfg(feature = "rpi3")]
 mod firmware;
+mod memory;
 mod platform;
 mod shell;
 mod sync;
@@ -15,6 +16,7 @@ use core::arch::global_asm;
 use core::panic::PanicInfo;
 use drivers::uart;
 
+use crate::platform::memory::ram_region;
 #[cfg(feature = "rpi3")]
 use crate::platform::watchdog;
 
@@ -47,6 +49,42 @@ pub extern "C" fn kernel_main() -> ! {
   println!("UART: {:#010x}", platform::UART_BASE);
   println!("Kernel version: {}\n\n", env!("CARGO_PKG_VERSION"));
   println!("Timer frequency: {} Hz", clock.frequency());
+
+  #[cfg(feature = "rpi3")]
+  {
+    use crate::platform::memory::vc_ram_region;
+
+    let region = match vc_ram_region(&clock) {
+      Ok(val) => val,
+      Err(error) => panic!("Failed to get a valid region of ram\nError: {:?}", error),
+    };
+
+    println!("\nPhysical VideoCore RAM:");
+    println!("Start: {}", region.start());
+    println!("End: {} (exclusive)", region.end());
+    println!(
+      "Size: {} MiB ({} bytes)\n",
+      region.size() / 1024 / 1024,
+      region.size()
+    );
+  }
+
+  #[cfg(feature = "rpi3")]
+  let region = match ram_region(&clock) {
+    Ok(val) => val,
+    Err(error) => panic!("Failed to get a valid region of ram\nError: {:?}", error),
+  };
+  #[cfg(feature = "qemu-virt")]
+  let region = ram_region();
+
+  println!("Physical RAM:");
+  println!("Start: {}", region.start());
+  println!("End: {} (exclusive)", region.end());
+  println!(
+    "Size: {} MiB ({} bytes)",
+    region.size() / 1024 / 1024,
+    region.size()
+  );
 
   #[cfg(feature = "rpi3")]
   watchdog::init(&clock);
