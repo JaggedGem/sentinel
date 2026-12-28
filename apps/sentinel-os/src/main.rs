@@ -16,6 +16,8 @@ use core::arch::global_asm;
 use core::panic::PanicInfo;
 use drivers::uart;
 
+#[cfg(feature = "qemu-virt")]
+use crate::platform::memory::ram_region;
 #[cfg(feature = "rpi3")]
 use crate::platform::watchdog;
 
@@ -48,6 +50,19 @@ pub extern "C" fn kernel_main() -> ! {
   println!("UART: {:#010x}", platform::UART_BASE);
   println!("Kernel version: {}\n\n", env!("CARGO_PKG_VERSION"));
   println!("Timer frequency: {} Hz", clock.frequency());
+
+  #[cfg(feature = "qemu-virt")]
+  {
+    let region = ram_region();
+    println!("Physical RAM:");
+    println!("Start: {}", region.start());
+    println!("End: {} (exclusive)", region.end());
+    println!(
+      "Size: {} MiB ({} bytes)",
+      region.size() / 1024 / 1024,
+      region.size()
+    );
+  }
 
   #[cfg(feature = "rpi3")]
   watchdog::init(&clock);

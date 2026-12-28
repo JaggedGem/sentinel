@@ -103,3 +103,15 @@ impl MemoryAddress<usize> for VirtAddr {
     self.0.checked_sub(offset).map(Self)
   }
 }
+
+impl core::fmt::Display for PhysAddr {
+  fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+    write!(f, "{:#010x}", self.0)
+  }
+}
+
+impl core::fmt::Display for VirtAddr {
+  fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+    write!(f, "{:#010x}", self.0)
+  }
+}
