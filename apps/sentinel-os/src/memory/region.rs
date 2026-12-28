@@ -7,6 +7,17 @@ pub enum RangeError {
   AddressOverflow,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SubtractResult {
+  Empty,
+  Left(MemoryRegion),
+  Right(MemoryRegion),
+  Split {
+    left: MemoryRegion,
+    right: MemoryRegion,
+  },
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct MemoryRegion {
   start: PhysAddr,
@@ -57,25 +68,30 @@ impl MemoryRegion {
     self.end
   }
 
-  /// Returns the non-empty remainders in address order, with unused slots at the end.
-  pub fn subtract(self, other: Self) -> [Option<Self>; 2] {
+  pub fn subtract(self, other: Self) -> SubtractResult {
     let Some(intersection) = self.intersection(other) else {
-      return [Some(self), None];
+      return if self.end <= other.start {
+        SubtractResult::Left(self)
+      } else {
+        SubtractResult::Right(self)
+      };
     };
+
+    let left = (self.start < intersection.start).then_some(Self {
+      start: self.start,
+      end: intersection.start,
+    });
 
     let right = (intersection.end < self.end).then_some(Self {
       start: intersection.end,
       end: self.end,
     });
 
-    if self.start < intersection.start {
-      let left = Self {
-        start: self.start,
-        end: intersection.start,
-      };
-      [Some(left), right]
-    } else {
-      [right, None]
+    match (left, right) {
+      (Some(left), Some(right)) => SubtractResult::Split { left, right },
+      (Some(left), None) => SubtractResult::Left(left),
+      (None, Some(right)) => SubtractResult::Right(right),
+      (None, None) => SubtractResult::Empty,
     }
   }
 
