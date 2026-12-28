@@ -1,5 +1,6 @@
 pub mod hardware;
 pub mod interrupts;
+pub mod memory;
 pub mod power;
 pub mod revision;
 pub mod watchdog;

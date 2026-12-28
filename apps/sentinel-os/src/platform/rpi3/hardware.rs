@@ -34,7 +34,7 @@ const GET_CLOCK_RATE_MEASURED: u32 = 0x0003_0047;
 const ARM_CLOCK_ID: u32 = 3;
 const SOC_TEMPERATURE_ID: u32 = 0;
 
-pub struct MemoryRegion {
+pub struct MemoryInfo {
   pub base: u32,
   pub size_bytes: u32,
 }
@@ -43,8 +43,8 @@ pub struct BoardInfo {
   pub firmware_model: Result<u32, Error>,
   pub revision: Result<(u32, BoardRevision), Error>,
   pub serial: Result<u64, Error>,
-  pub arm_memory: Result<MemoryRegion, Error>,
-  pub videocore_memory: Result<MemoryRegion, Error>,
+  pub arm_memory: Result<MemoryInfo, Error>,
+  pub videocore_memory: Result<MemoryInfo, Error>,
   pub firmware_revision: Result<u32, Error>,
 }
 
@@ -60,8 +60,8 @@ pub fn board_info(clock: &Clock) -> BoardInfo {
   }
 }
 
-fn memory_region(clock: &Clock, tag: u32) -> Result<MemoryRegion, Error> {
-  property(clock, tag, &[]).map(|[base, size_bytes]| MemoryRegion { base, size_bytes })
+fn memory_region(clock: &Clock, tag: u32) -> Result<MemoryInfo, Error> {
+  property(clock, tag, &[]).map(|[base, size_bytes]| MemoryInfo { base, size_bytes })
 }
 
 pub struct ThrottleStatus(pub u32);
@@ -137,4 +137,12 @@ fn property_word(clock: &Clock, tag: u32, input: &[u32]) -> Result<u32, Error> {
 
 fn property<const N: usize>(clock: &Clock, tag: u32, input: &[u32]) -> Result<[u32; N], Error> {
   MAILBOX.with(|mailbox| rpi_property::request(mailbox, clock, tag, input))
+}
+
+pub fn get_arm_memory(clock: &Clock) -> Result<MemoryInfo, Error> {
+  memory_region(clock, GET_ARM_MEMORY)
+}
+
+pub fn get_videocore_memory(clock: &Clock) -> Result<MemoryInfo, Error> {
+  memory_region(clock, GET_VC_MEMORY)
 }
