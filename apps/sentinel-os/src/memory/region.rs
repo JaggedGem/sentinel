@@ -45,6 +45,7 @@ impl MemoryRegion {
     self.start < other.end && other.start < self.end
   }
 
+  // returns the overlapping region or None if there is no overlap
   pub fn intersection(self, other: Self) -> Option<Self> {
     Self::new(self.start.max(other.start), self.end.min(other.end)).ok()
   }
@@ -54,5 +55,51 @@ impl MemoryRegion {
   }
   pub fn end(self) -> PhysAddr {
     self.end
+  }
+
+  /// Returns the non-empty remainders in address order, with unused slots at the end.
+  pub fn subtract(self, other: Self) -> [Option<Self>; 2] {
+    let Some(intersection) = self.intersection(other) else {
+      return [Some(self), None];
+    };
+
+    let right = (intersection.end < self.end).then_some(Self {
+      start: intersection.end,
+      end: self.end,
+    });
+
+    if self.start < intersection.start {
+      let left = Self {
+        start: self.start,
+        end: intersection.start,
+      };
+      [Some(left), right]
+    } else {
+      [right, None]
+    }
+  }
+
+  pub fn align_inward(self, alignment: usize) -> Result<Self, RangeError> {
+    let start = self
+      .start
+      .checked_align_up(alignment)
+      .ok_or(RangeError::AddressOverflow)?;
+    let end = self.end.align_down(alignment);
+
+    if start >= end {
+      return Err(RangeError::ZeroSize);
+    }
+
+    Self::new(start, end)
+  }
+
+  pub fn align_outward(self, alignment: usize) -> Result<Self, RangeError> {
+    Self::new(
+      self.start.align_down(alignment),
+      self
+        .end
+        .checked_align_up(alignment)
+        .ok_or(RangeError::AddressOverflow)?,
+    )
   }
 }
