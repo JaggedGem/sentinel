@@ -75,6 +75,19 @@ pub extern "C" fn kernel_main() -> ! {
     Err(error) => panic!("Failed to get a valid region of ram\nError: {:?}", error),
   };
   #[cfg(feature = "qemu-virt")]
+  {
+    use crate::{memory::layout::KernelLayout, platform::memory::memory_map};
+
+    let mem_layout = KernelLayout::from_linker();
+    let mem_map = memory_map(&mem_layout).expect("Failed to generate a valid memory map");
+
+    println!("Constructed memory map:");
+    println!("Total memory: {}", mem_map.total_size() / 1024 / 1024);
+    println!("Usable memory: {}", mem_map.usable_size() / 1024 / 1024);
+    println!("Reserved memory: {}", mem_map.unavailable_size());
+  }
+
+  #[cfg(feature = "qemu-virt")]
   let region = ram_region();
 
   println!("Physical RAM:");

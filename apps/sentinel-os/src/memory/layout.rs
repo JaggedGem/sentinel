@@ -61,4 +61,20 @@ impl KernelLayout {
       writable,
     }
   }
+
+  pub fn image(&self) -> MemoryRegion {
+    self.image
+  }
+
+  pub fn text(&self) -> MemoryRegion {
+    self.text
+  }
+
+  pub fn rodata(&self) -> MemoryRegion {
+    self.rodata
+  }
+
+  pub fn writable(&self) -> MemoryRegion {
+    self.writable
+  }
 }
