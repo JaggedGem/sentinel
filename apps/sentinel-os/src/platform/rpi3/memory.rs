@@ -5,6 +5,8 @@ use crate::{
   memory::{
     self,
     address::{MemoryAddress, PhysAddr},
+    layout::KernelLayout,
+    map::{MemoryMap, MemoryMapBuilder, MemoryMapError, ReservationKind},
     region::MemoryRegion,
   },
   platform::{PERIPHERAL_BASE, hardware},
@@ -15,6 +17,7 @@ pub enum MemoryError {
   Firmware(firmware::rpi_property::Error),
   InvalidRegion(memory::region::RangeError),
   OutsideRamBounds,
+  MemoryMap(MemoryMapError),
 }
 
 impl fmt::Debug for MemoryError {
@@ -23,6 +26,7 @@ impl fmt::Debug for MemoryError {
       Self::Firmware(error) => formatter.debug_tuple("Firmware").field(error).finish(),
       Self::InvalidRegion(error) => formatter.debug_tuple("InvalidRegion").field(error).finish(),
       Self::OutsideRamBounds => formatter.write_str("OutsideRamBounds"),
+      Self::MemoryMap(error) => formatter.debug_tuple("MemoryMap").field(error).finish(),
     }
   }
 }
@@ -36,6 +40,12 @@ impl From<firmware::rpi_property::Error> for MemoryError {
 impl From<memory::region::RangeError> for MemoryError {
   fn from(value: memory::region::RangeError) -> Self {
     Self::InvalidRegion(value)
+  }
+}
+
+impl From<MemoryMapError> for MemoryError {
+  fn from(value: MemoryMapError) -> Self {
+    Self::MemoryMap(value)
   }
 }
 
@@ -53,9 +63,14 @@ pub fn ram_region(clock: &Clock) -> Result<MemoryRegion, MemoryError> {
   Ok(region)
 }
 
-pub fn vc_ram_region(clock: &Clock) -> Result<MemoryRegion, MemoryError> {
-  let ram_meta = hardware::get_videocore_memory(clock)?;
-  let base = PhysAddr::new(ram_meta.base as u64);
+pub fn memory_map(layout: &KernelLayout, clock: &Clock) -> Result<MemoryMap, MemoryError> {
+  let ram = ram_region(clock)?;
+  let boot_region =
+    MemoryRegion::new(ram.start(), layout.image().start()).expect("Invalid boot region");
 
-  Ok(MemoryRegion::from_size(base, ram_meta.size_bytes as u64)?)
+  let mut builder = MemoryMapBuilder::new(ram);
+  builder.reserve(boot_region, ReservationKind::Boot)?;
+  builder.reserve(layout.image(), ReservationKind::Kernel)?;
+
+  Ok(builder.finalize())
 }

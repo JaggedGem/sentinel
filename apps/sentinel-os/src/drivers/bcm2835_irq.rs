@@ -53,7 +53,7 @@ pub fn enable_interrupt(id: u32) {
 }
 
 /// Disables a peripheral interrupt. IDs outside `0..=63` panic.
-#[allow(dead_code, reason = "Required for future peripheral IRQ management")]
+#[expect(dead_code, reason = "Lets drivers mask an individual peripheral IRQ")]
 pub fn disable_interrupt(id: u32) {
   let (register, mask) = peripheral_irq_bit(id, DISABLE_IRQS_1, DISABLE_IRQS_2);
 

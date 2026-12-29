@@ -142,7 +142,3 @@ fn property<const N: usize>(clock: &Clock, tag: u32, input: &[u32]) -> Result<[u
 pub fn get_arm_memory(clock: &Clock) -> Result<MemoryInfo, Error> {
   memory_region(clock, GET_ARM_MEMORY)
 }
-
-pub fn get_videocore_memory(clock: &Clock) -> Result<MemoryInfo, Error> {
-  memory_region(clock, GET_VC_MEMORY)
-}

@@ -1,5 +1,6 @@
 pub mod address;
+pub mod layout;
 pub mod map;
 pub mod region;
 
-pub const PAGE_SIZE: usize = 4096;
+pub use sentinel_layout::PAGE_SIZE;

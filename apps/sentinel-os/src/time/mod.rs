@@ -54,7 +54,7 @@ impl Clock {
     u64::try_from(ticks).expect("Duration too large")
   }
 
-  #[allow(dead_code, reason = "available for hardware delays")]
+  #[expect(dead_code, reason = "Provides busy-wait delays for hardware drivers")]
   pub fn delay(&self, duration: Duration) {
     let start = timer::counter();
     let ticks = self.duration_to_ticks(duration);
