@@ -13,10 +13,12 @@ mod sync;
 mod time;
 
 use core::arch::global_asm;
+use core::fmt;
 use core::panic::PanicInfo;
 use drivers::uart;
 
-use crate::platform::memory::ram_region;
+use crate::memory::layout::KernelLayout;
+use crate::platform::memory::memory_map;
 #[cfg(feature = "rpi3")]
 use crate::platform::watchdog;
 
@@ -47,56 +49,23 @@ pub extern "C" fn kernel_main() -> ! {
   println!("SentinelOS");
   println!("Platform: {}", platform::NAME);
   println!("UART: {:#010x}", platform::UART_BASE);
-  println!("Kernel version: {}\n\n", env!("CARGO_PKG_VERSION"));
+  println!("Kernel version: {}", env!("CARGO_PKG_VERSION"));
   println!("Timer frequency: {} Hz", clock.frequency());
 
-  #[cfg(feature = "rpi3")]
-  {
-    use crate::platform::memory::vc_ram_region;
+  let mem_layout = KernelLayout::from_linker();
+  let mem_map = memory_map(
+    &mem_layout,
+    #[cfg(feature = "rpi3")]
+    &clock,
+  )
+  .expect("Failed to generate a valid memory map");
 
-    let region = match vc_ram_region(&clock) {
-      Ok(val) => val,
-      Err(error) => panic!("Failed to get a valid region of ram\nError: {:?}", error),
-    };
-
-    println!("\nPhysical VideoCore RAM:");
-    println!("Start: {}", region.start());
-    println!("End: {} (exclusive)", region.end());
-    println!(
-      "Size: {} MiB ({} bytes)\n",
-      region.size() / 1024 / 1024,
-      region.size()
-    );
-  }
-
-  #[cfg(feature = "rpi3")]
-  let region = match ram_region(&clock) {
-    Ok(val) => val,
-    Err(error) => panic!("Failed to get a valid region of ram\nError: {:?}", error),
-  };
-  #[cfg(feature = "qemu-virt")]
-  {
-    use crate::{memory::layout::KernelLayout, platform::memory::memory_map};
-
-    let mem_layout = KernelLayout::from_linker();
-    let mem_map = memory_map(&mem_layout).expect("Failed to generate a valid memory map");
-
-    println!("Constructed memory map:");
-    println!("Total memory: {}", mem_map.total_size() / 1024 / 1024);
-    println!("Usable memory: {}", mem_map.usable_size() / 1024 / 1024);
-    println!("Reserved memory: {}", mem_map.unavailable_size());
-  }
-
-  #[cfg(feature = "qemu-virt")]
-  let region = ram_region();
-
-  println!("Physical RAM:");
-  println!("Start: {}", region.start());
-  println!("End: {} (exclusive)", region.end());
+  println!("\nMemory map:");
+  println!("Total memory: {}", ByteSize(mem_map.total_size()));
+  println!("Usable memory: {}", ByteSize(mem_map.usable_size()));
   println!(
-    "Size: {} MiB ({} bytes)",
-    region.size() / 1024 / 1024,
-    region.size()
+    "Reserved memory: {}\n",
+    ByteSize(mem_map.unavailable_size())
   );
 
   #[cfg(feature = "rpi3")]
@@ -105,6 +74,26 @@ pub extern "C" fn kernel_main() -> ! {
   let mut shell = Shell::new(&clock);
 
   shell.run();
+}
+
+struct ByteSize(u64);
+
+impl fmt::Display for ByteSize {
+  fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+    const UNITS: [&str; 7] = ["B", "KiB", "MiB", "GiB", "TiB", "PiB", "EiB"];
+
+    let unit_index = self.0.checked_ilog2().unwrap_or(0) / 10;
+    let unit = UNITS[unit_index as usize];
+    let divisor = 1_u64 << (unit_index * 10);
+    let whole = self.0 / divisor;
+    let hundredths = u128::from(self.0 % divisor) * 100 / u128::from(divisor);
+
+    if hundredths == 0 {
+      write!(f, "{whole} {unit}")
+    } else {
+      write!(f, "{whole}.{hundredths:02} {unit}")
+    }
+  }
 }
 
 #[panic_handler]

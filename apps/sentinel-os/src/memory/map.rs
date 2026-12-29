@@ -17,7 +17,6 @@ pub enum MemoryMapError {
 pub enum ReservationKind {
   Boot,
   Kernel,
-  Chainloader,
   PageTables,
   AllocatorMetadata,
   Firmware,
@@ -28,7 +27,6 @@ impl core::fmt::Display for ReservationKind {
     match self {
       Self::AllocatorMetadata => write!(f, "Allocator metadata"),
       Self::Boot => write!(f, "Boot"),
-      Self::Chainloader => write!(f, "Chainloader"),
       Self::Firmware => write!(f, "Firmware"),
       Self::Kernel => write!(f, "Kernel"),
       Self::PageTables => write!(f, "Page tables"),

@@ -2,19 +2,24 @@ INCLUDE constants.ld
 
 ENTRY(_start)
 
-ASSERT(_start == KERNEL_LOAD_ADDRESS, "Invalid kernel entry address")
-
 SECTIONS
 {
   . = KERNEL_LOAD_ADDRESS;
 
+  __kernel_start = .;
+
   .text : ALIGN(PAGE_SIZE) {
+    __text_start = .;
     KEEP(*(.text.boot))
     KEEP(*(.text.exceptions))
     *(.text .text.*)
+
+    . = ALIGN(PAGE_SIZE);
+    __text_end = .;
   }
 
-  .rodata : {
+  .rodata : ALIGN(PAGE_SIZE) {
+    __rodata_start = .;
     *(.rodata .rodata.*)
   }
 
@@ -26,8 +31,14 @@ SECTIONS
     *(.eh_frame)
   }
 
-  .data : {
+  . = ALIGN(PAGE_SIZE);
+  __rodata_end = .;
+
+  .data : ALIGN(PAGE_SIZE) {
+    __data_start = .;
     *(.data .data.*)
+
+    __data_end = .;
   }
 
   .bss (NOLOAD) : ALIGN(8) {
@@ -38,7 +49,22 @@ SECTIONS
     __bss_end = .;
   }
 
-  .boot_stack (NOLOAD) : {
+  .boot_stack (NOLOAD) : ALIGN(16) {
+    __stack_start = .;
     KEEP(*(.boot_stack))
+    __stack_end = .;
+    . = ALIGN(PAGE_SIZE);
   }
+  
+  __kernel_end = .;
 }
+
+ASSERT(_start == __kernel_start, "Invalid kernel entry")
+
+ASSERT(__kernel_start % PAGE_SIZE == 0, "Unaligned kernel start")
+ASSERT(__text_end % PAGE_SIZE == 0, "Unaligned text end")
+ASSERT(__rodata_end % PAGE_SIZE == 0, "Unaligned rodata end")
+ASSERT(__kernel_end % PAGE_SIZE == 0, "Unaligned kernel end")
+
+ASSERT(__text_end == __rodata_start, "Invalid text/rodata boundary")
+ASSERT(__rodata_end == __data_start, "Invalid rodata/data boundary")

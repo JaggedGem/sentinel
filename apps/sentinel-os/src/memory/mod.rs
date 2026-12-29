@@ -1,5 +1,4 @@
 pub mod address;
-#[cfg(feature = "qemu-virt")]
 pub mod layout;
 pub mod map;
 pub mod region;

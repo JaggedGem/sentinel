@@ -50,7 +50,7 @@ SECTIONS
     __bss_end = .;
   }
 
-  .boot_stack (NOLOAD) :  ALIGN(16) {
+  .boot_stack (NOLOAD) : ALIGN(16) {
     __stack_start = .;
     KEEP(*(.boot_stack))
     __stack_end = .;
