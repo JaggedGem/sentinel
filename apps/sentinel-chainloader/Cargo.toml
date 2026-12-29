@@ -10,3 +10,6 @@ bench = false
 
 [dependencies]
 sentinel-layout.workspace = true
+
+[build-dependencies]
+sentinel-layout.workspace = true

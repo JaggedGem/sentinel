@@ -3,11 +3,11 @@ use std::{
   time::{Duration, Instant},
 };
 
-use sentinel_layout::KERNEL_LOAD_ADDRESS;
+use sentinel_layout::{CHAINLOADER_ADDRESS, KERNEL_LOAD_ADDRESS};
 
 use crate::serial::{BAUD_RATE, Link, describe_io_error, remaining, send};
 
-pub const MAX_KERNEL_SIZE: u64 = 0x0200_0000 - KERNEL_LOAD_ADDRESS as u64;
+pub const MAX_KERNEL_SIZE: u64 = (CHAINLOADER_ADDRESS - KERNEL_LOAD_ADDRESS) as u64;
 const MAX_RESPONSE_LINE: usize = 64;
 
 pub fn encode_size(size: u64) -> Result<[u8; 8], String> {

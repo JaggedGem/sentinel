@@ -17,8 +17,11 @@ pub enum MemoryMapError {
 pub enum ReservationKind {
   Boot,
   Kernel,
+  #[expect(dead_code, reason = "Identifies RAM reserved for MMU page tables")]
   PageTables,
+  #[expect(dead_code, reason = "Marks RAM reserved for page allocator metadata")]
   AllocatorMetadata,
+  #[expect(dead_code, reason = "Identifies RAM reserved for platform firmware")]
   Firmware,
 }
 
@@ -37,6 +40,7 @@ impl core::fmt::Display for ReservationKind {
 #[derive(Clone, Copy)]
 pub struct Reservation {
   pub region: MemoryRegion,
+  #[expect(dead_code, reason = "Records the purpose for memory map diagnostics")]
   pub kind: ReservationKind,
 }
 
@@ -148,9 +152,5 @@ impl MemoryMap {
         .take()
         .and_then(|val| val.align_inward(PAGE_SIZE).ok())
     })
-  }
-
-  pub fn ram_region(&self) -> MemoryRegion {
-    self.ram
   }
 }

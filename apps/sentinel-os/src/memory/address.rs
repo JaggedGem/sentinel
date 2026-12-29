@@ -2,16 +2,32 @@
 pub struct PhysAddr(u64);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[expect(
+  dead_code,
+  reason = "Represents virtual addresses for future MMU mappings"
+)]
 pub struct VirtAddr(usize);
 
 pub trait MemoryAddress<T>: Copy {
   fn new(addr: T) -> Self;
   fn addr(self) -> T;
+  #[expect(
+    dead_code,
+    reason = "Validates page alignment when setting up MMU mappings"
+  )]
   fn is_aligned(self, alignment: usize) -> bool;
   fn align_down(self, alignment: usize) -> Self;
+  #[expect(
+    dead_code,
+    reason = "Rounds addresses up when computing page boundaries"
+  )]
   fn align_up(self, alignment: usize) -> Self;
   fn checked_align_up(self, alignment: usize) -> Option<Self>;
   fn checked_add(self, offset: T) -> Option<Self>;
+  #[expect(
+    dead_code,
+    reason = "Supports subtracting mapping offsets with underflow checks"
+  )]
   fn checked_sub(self, offset: T) -> Option<Self>;
 }
 

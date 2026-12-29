@@ -48,10 +48,12 @@ impl MemoryRegion {
     self.end.addr() - self.start.addr()
   }
 
+  #[expect(dead_code, reason = "Checks region bounds during address mapping")]
   pub fn contains(self, addr: PhysAddr) -> bool {
     addr >= self.start && addr < self.end
   }
 
+  #[expect(dead_code, reason = "Detects overlapping ranges before mapping")]
   pub fn overlaps(self, other: Self) -> bool {
     self.start < other.end && other.start < self.end
   }
@@ -109,6 +111,7 @@ impl MemoryRegion {
     Self::new(start, end)
   }
 
+  #[expect(dead_code, reason = "Includes partially covered pages in mappings")]
   pub fn align_outward(self, alignment: usize) -> Result<Self, RangeError> {
     Self::new(
       self.start.align_down(alignment),
