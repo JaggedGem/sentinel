@@ -1,5 +1,9 @@
 #![no_std]
 
+mod bit_field;
+
+pub use bit_field::*;
+
 /// Bit manipulation operations for unsigned integer words.
 ///
 /// Bit indices are zero-based, starting at the least significant bit.
