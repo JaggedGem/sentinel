@@ -1,3 +1,5 @@
+use sentinel_bitops::BitOps;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct PhysAddr(u64);
 
@@ -50,12 +52,12 @@ impl MemoryAddress<u64> for PhysAddr {
   fn is_aligned(self, alignment: usize) -> bool {
     assert_power_of_2(alignment);
 
-    self.0 & ((alignment as u64) - 1) == 0
+    !self.0.has_any(alignment as u64 - 1)
   }
 
   fn align_down(self, alignment: usize) -> Self {
     assert_power_of_2(alignment);
-    let aligned = self.0 & !((alignment as u64) - 1);
+    let aligned = self.0.get_mask(!(alignment as u64 - 1));
     Self(aligned)
   }
 
@@ -66,7 +68,7 @@ impl MemoryAddress<u64> for PhysAddr {
   fn checked_align_up(self, alignment: usize) -> Option<Self> {
     assert_power_of_2(alignment);
     let mask = (alignment as u64) - 1;
-    let aligned = self.0.checked_add(mask).map(|val| val & !mask);
+    let aligned = self.0.checked_add(mask).map(|val| val.get_mask(!mask));
     aligned.map(Self)
   }
 
@@ -91,12 +93,12 @@ impl MemoryAddress<usize> for VirtAddr {
   fn is_aligned(self, alignment: usize) -> bool {
     assert_power_of_2(alignment);
 
-    self.0 & (alignment - 1) == 0
+    !self.0.has_any(alignment - 1)
   }
 
   fn align_down(self, alignment: usize) -> Self {
     assert_power_of_2(alignment);
-    let aligned = self.0 & !(alignment - 1);
+    let aligned = self.0.get_mask(!(alignment - 1));
     Self(aligned)
   }
 
@@ -107,7 +109,7 @@ impl MemoryAddress<usize> for VirtAddr {
   fn checked_align_up(self, alignment: usize) -> Option<Self> {
     assert_power_of_2(alignment);
     let mask = alignment - 1;
-    let aligned = self.0.checked_add(mask).map(|val| val & !mask);
+    let aligned = self.0.checked_add(mask).map(|val| val.get_mask(!mask));
     aligned.map(Self)
   }
 

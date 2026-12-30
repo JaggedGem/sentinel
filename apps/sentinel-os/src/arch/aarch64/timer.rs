@@ -1,8 +1,10 @@
+use sentinel_bitops::BitOps;
+
 use core::arch::asm;
 
-const ENABLE: u64 = 1 << 0;
-const IMASK: u64 = 1 << 1;
-const ISTATUS: u64 = 1 << 2;
+const ENABLE: u64 = sentinel_bitops::bit_mask!(u64, 0);
+const IMASK: u64 = sentinel_bitops::bit_mask!(u64, 1);
+const ISTATUS: u64 = sentinel_bitops::bit_mask!(u64, 2);
 
 #[inline]
 pub fn frequency() -> u64 {
@@ -77,9 +79,7 @@ fn write_control(value: u64) {
 pub fn enable(interrupt_enabled: bool) {
   let mut control = ENABLE;
 
-  if !interrupt_enabled {
-    control |= IMASK;
-  }
+  control.write_bit::<1>(!interrupt_enabled);
 
   write_control(control);
 }
@@ -91,5 +91,5 @@ pub fn disable() {
 pub fn is_expired() -> bool {
   let control = read_control();
 
-  control & ENABLE != 0 && control & ISTATUS != 0
+  control.has_all(ENABLE | ISTATUS)
 }

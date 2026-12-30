@@ -1,3 +1,5 @@
+use sentinel_bitops::BitOps;
+
 mod args;
 mod error;
 #[cfg(feature = "rpi3")]
@@ -288,7 +290,7 @@ impl<'a> Shell<'a> {
       Some(bits) => println!("Physical address width: {bits} bits"),
       None => println!(
         "Physical address width: unknown (PARange {:#x})",
-        mmfr0 & 0xf
+        mmfr0.get_field::<0, 4>()
       ),
     }
     print!("Stage 1 translation granules:");
@@ -459,8 +461,8 @@ impl<'a> Shell<'a> {
         Ok(version) => println!(
           "Power management: {} v{}.{}",
           platform::POWER_MANAGEMENT,
-          version >> 16,
-          version & 0xFFFF
+          version.get_field::<16, 16>(),
+          version.get_field::<0, 16>()
         ),
         Err(result) => println!(
           "Power management: {} (version unavailable, PSCI_VERSION returned {result})",

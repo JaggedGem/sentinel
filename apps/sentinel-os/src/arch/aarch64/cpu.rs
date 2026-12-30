@@ -1,3 +1,5 @@
+use sentinel_bitops::BitOps;
+
 use core::arch::asm;
 
 pub fn current_el() -> u8 {
@@ -11,7 +13,7 @@ pub fn current_el() -> u8 {
     );
   }
 
-  ((value >> 2) & 0b11) as u8
+  value.get_field::<2, 2>() as u8
 }
 
 pub fn halt() -> ! {
@@ -79,7 +81,7 @@ system_register_reader!(read_isar0, "ID_AA64ISAR0_EL1");
 pub fn data_cache_enabled() -> bool {
   let value: u64;
   unsafe { asm!("mrs {0}, SCTLR_EL1", out(reg) value, options(nostack, preserves_flags)) };
-  value & (1 << 2) != 0
+  value.get_bit::<2>()
 }
 
 /// # Safety

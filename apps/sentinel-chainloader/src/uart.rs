@@ -1,3 +1,5 @@
+use sentinel_bitops::{BitOps, bit_mask, field_mask};
+
 use core::{
   fmt,
   ptr::{read_volatile, write_volatile},
@@ -14,9 +16,9 @@ const UARTCR: usize = UART_BASE + 0x30;
 const UARTIMSC: usize = UART_BASE + 0x38;
 const UARTICR: usize = UART_BASE + 0x44;
 
-const FR_TXFF: u32 = 1 << 5;
-const FR_RXFE: u32 = 1 << 4;
-const FR_BUSY: u32 = 1 << 3;
+const FR_TXFF: u32 = bit_mask!(u32, 5);
+const FR_RXFE: u32 = bit_mask!(u32, 4);
+const FR_BUSY: u32 = bit_mask!(u32, 3);
 
 const BAUD_RATE: u32 = 115_200;
 
@@ -31,7 +33,7 @@ pub fn init() {
     write_volatile(UARTCR as *mut u32, 0);
 
     // Wait for any ongoing transmission to finish.
-    while read_volatile(UARTFR as *const u32) & FR_BUSY != 0 {
+    while read_volatile(UARTFR as *const u32).has_any(FR_BUSY) {
       core::hint::spin_loop();
     }
 
@@ -40,7 +42,7 @@ pub fn init() {
 
     // Disable and clear interrupts.
     write_volatile(UARTIMSC as *mut u32, 0);
-    write_volatile(UARTICR as *mut u32, 0x7FF);
+    write_volatile(UARTICR as *mut u32, field_mask!(u32, 0, 11));
 
     // Configure baud rate.
     write_volatile(UARTIBRD as *mut u32, INTEGER_DIVISOR);
@@ -48,16 +50,22 @@ pub fn init() {
     write_volatile(UARTFBRD as *mut u32, FRACTIONAL_DIVISOR);
 
     // 8N1, FIFO enabled.
-    write_volatile(UARTLCR_H as *mut u32, (0b11 << 5) | (1 << 4));
+    write_volatile(
+      UARTLCR_H as *mut u32,
+      field_mask!(u32, 5, 2) | bit_mask!(u32, 4),
+    );
 
     // Enable UART, TX and RX.
-    write_volatile(UARTCR as *mut u32, (1 << 0) | (1 << 8) | (1 << 9));
+    write_volatile(
+      UARTCR as *mut u32,
+      bit_mask!(u32, 0) | field_mask!(u32, 8, 2),
+    );
   }
 }
 
 pub fn flush() {
   unsafe {
-    while read_volatile(UARTFR as *const u32) & FR_BUSY != 0 {
+    while read_volatile(UARTFR as *const u32).has_any(FR_BUSY) {
       core::hint::spin_loop();
     }
   }
@@ -65,7 +73,7 @@ pub fn flush() {
 
 pub fn read_byte() -> u8 {
   unsafe {
-    while read_volatile(UARTFR as *const u32) & FR_RXFE != 0 {
+    while read_volatile(UARTFR as *const u32).has_any(FR_RXFE) {
       core::hint::spin_loop();
     }
 
@@ -75,7 +83,7 @@ pub fn read_byte() -> u8 {
 
 pub fn write_byte(byte: u8) {
   unsafe {
-    while read_volatile(UARTFR as *const u32) & FR_TXFF != 0 {
+    while read_volatile(UARTFR as *const u32).has_any(FR_TXFF) {
       core::hint::spin_loop();
     }
 

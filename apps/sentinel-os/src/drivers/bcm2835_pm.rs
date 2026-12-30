@@ -1,5 +1,7 @@
 /* WRCFG stands for "watchdog reset configuration"  */
 
+use sentinel_bitops::{BitOps, bit_mask, field_mask};
+
 use core::ptr::{read_volatile, write_volatile};
 
 const PM_BASE: usize = 0x3F10_0000;
@@ -13,13 +15,11 @@ const PM_RSTS: usize = PM_BASE + 0x20;
 // watchdog timer
 const PM_WDOG: usize = PM_BASE + 0x24;
 // mask to keep only the 20 least significant bits
-const PM_WDOG_TIME_MASK: u32 = 0x000fffff;
-// mask to clear bits 4 and 5
-const PM_RSTC_WRCFG_CLR: u32 = 0xffffffcf;
+const PM_WDOG_TIME_MASK: u32 = field_mask!(u32, 0, 20);
 // mask to set bit 5 signifying a full reset on watchdog timeout
-const PM_RSTC_WRCFG_FULL_RESET: u32 = 0x00000020;
+const PM_RSTC_WRCFG_FULL_RESET: u32 = bit_mask!(u32, 5);
 // mask to set bit 1 and 8 -- used to stop the watchdog timeout
-const PM_RSTC_RESET: u32 = 0x00000102;
+const PM_RSTC_RESET: u32 = bit_mask!(u32, 1) | bit_mask!(u32, 8);
 // mask to set bits required to halt the rpi
 const PM_RSTS_RPI_HALT: u32 = 0x555;
 
@@ -63,7 +63,7 @@ impl Watchdog {
     unsafe {
       write_volatile(
         PM_WDOG as *mut u32,
-        PM_PASSWORD | (self.timeout_ticks & PM_WDOG_TIME_MASK),
+        PM_PASSWORD | self.timeout_ticks.get_mask(PM_WDOG_TIME_MASK),
       )
     }
   }
@@ -85,11 +85,10 @@ impl Watchdog {
 
     // enable the watchdog
     unsafe {
-      let cur = read_volatile(PM_RSTC as *const u32);
-      write_volatile(
-        PM_RSTC as *mut u32,
-        PM_PASSWORD | (cur & PM_RSTC_WRCFG_CLR) | PM_RSTC_WRCFG_FULL_RESET,
-      );
+      let mut control = read_volatile(PM_RSTC as *const u32);
+      control.set_field::<4, 2>(0b10);
+      control.set_mask(PM_PASSWORD);
+      write_volatile(PM_RSTC as *mut u32, control);
     }
   }
 
@@ -101,7 +100,7 @@ impl Watchdog {
 
   pub fn remaining_millis(&self) -> Option<u32> {
     if self.is_running() {
-      let ticks = unsafe { read_volatile(PM_WDOG as *const u32) & PM_WDOG_TIME_MASK };
+      let ticks = unsafe { read_volatile(PM_WDOG as *const u32).get_mask(PM_WDOG_TIME_MASK) };
       return Some(wdog_ticks_to_millis(ticks));
     }
 
@@ -110,7 +109,7 @@ impl Watchdog {
 
   pub fn is_running(&self) -> bool {
     let cur = unsafe { read_volatile(PM_RSTC as *const u32) };
-    cur & PM_RSTC_WRCFG_FULL_RESET != 0
+    cur.has_any(PM_RSTC_WRCFG_FULL_RESET)
   }
 
   pub fn timeout_millis(&self) -> u32 {
@@ -126,8 +125,9 @@ impl Watchdog {
   // there's no actual power off for the rpi so instead we're gonna enter a low power state
   pub fn request_firmware_halt(&self) {
     unsafe {
-      let val = read_volatile(PM_RSTS as *const u32);
-      write_volatile(PM_RSTS as *mut u32, val | (PM_PASSWORD | PM_RSTS_RPI_HALT));
+      let mut status = read_volatile(PM_RSTS as *const u32);
+      status.set_mask(PM_PASSWORD | PM_RSTS_RPI_HALT);
+      write_volatile(PM_RSTS as *mut u32, status);
     }
   }
 }

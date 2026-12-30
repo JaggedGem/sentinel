@@ -1,3 +1,5 @@
+use sentinel_bitops::BitOps;
+
 use core::ptr::{read_volatile, write_volatile};
 
 use crate::arch::aarch64::cpu::data_sync_barrier;
@@ -73,7 +75,7 @@ fn write_peripheral_bit(register: usize, id: u32) {
   assert!((PPI_BASE..SPECIAL_ID_BASE).contains(&id));
   let offset = (id / 32) as usize * 4;
   let bit = id % 32;
-  write_dist(register + offset, 1 << bit);
+  write_dist(register + offset, u32::bit_mask_at(bit));
 }
 
 pub fn set_priority(id: u32, priority: u8) {
@@ -94,12 +96,14 @@ pub fn set_trigger(id: u32, edge_triggered: bool) {
   assert!((PPI_BASE..SPECIAL_ID_BASE).contains(&id));
 
   let offset = (id / 16) as usize * 4;
-  let shift = (id % 16) * 2;
+  let trigger_bit = (id % 16) * 2 + 1;
 
   let register = GICD_ICFGR + offset;
 
-  let value = read_dist(register) & !(0b10 << shift);
-  write_dist(register, value | (u32::from(edge_triggered) << (shift + 1)));
+  let mut value = read_dist(register);
+  let mask = u32::bit_mask_at(trigger_bit);
+  value.write_mask(mask, if edge_triggered { mask } else { 0 });
+  write_dist(register, value);
 }
 
 pub struct AcknowledgedInterrupt {
@@ -119,7 +123,7 @@ pub struct InterruptDiagnostics {
 
 impl AcknowledgedInterrupt {
   pub fn id(&self) -> u32 {
-    self.raw & 0x3FF
+    self.raw.get_field::<0, 10>()
   }
 
   pub fn diagnostics(&self) -> InterruptDiagnostics {
@@ -160,7 +164,7 @@ pub fn init() {
   data_sync_barrier();
 
   let typer = read_dist(GICD_TYPER);
-  let register_count = (typer & 0x1F) + 1;
+  let register_count = typer.get_field::<0, 5>() + 1;
 
   // Disable peripheral sources and reset pending and active state.
   for i in 0..register_count {

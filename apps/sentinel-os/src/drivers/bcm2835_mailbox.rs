@@ -1,3 +1,5 @@
+use sentinel_bitops::BitOps;
+
 use core::{
   cell::UnsafeCell,
   hint::spin_loop,
@@ -14,9 +16,7 @@ const MAIL0_READ: usize = 0x00;
 const MAIL0_STATUS: usize = 0x18;
 const MAIL1_WRITE: usize = 0x20;
 const MAIL1_STATUS: usize = 0x38;
-const EMPTY: u32 = 1 << 30;
-const FULL: u32 = 1 << 31;
-const CHANNEL_MASK: u32 = 0xf;
+const CHANNEL_MASK: u32 = sentinel_bitops::field_mask!(u32, 0, 4);
 const TIMEOUT: Duration = Duration::from_millis(100);
 
 // Cortex-A53 data cache lines are 64 bytes. A whole number of private cache
@@ -71,7 +71,9 @@ impl Mailbox {
     }
     // BCM2837 exposes ARM RAM to VideoCore through an uncached bus alias.
     // The aligned address leaves the low nibble free for the channel.
-    let message = self.ram_bus_alias | address as u32 | channel;
+    let mut message = address as u32;
+    message.set_mask(self.ram_bus_alias);
+    message.set_mask(channel);
     let start = timer::counter();
     let ticks = clock.duration_to_ticks(TIMEOUT);
 
@@ -103,7 +105,7 @@ impl Mailbox {
       if timer::counter().wrapping_sub(start) >= ticks {
         return Err(Error::WriteTimeout);
       }
-      if self.read(MAIL1_STATUS) & FULL == 0 {
+      if !self.read(MAIL1_STATUS).get_bit::<31>() {
         break;
       }
       spin_loop();
@@ -138,7 +140,7 @@ impl Mailbox {
   fn wait_for_reply(&self, message: u32, start: u64, ticks: u64) -> Option<()> {
     // The kernel owns this FIFO. Ignore messages for other channels or buffers.
     while timer::counter().wrapping_sub(start) < ticks {
-      if self.read(MAIL0_STATUS) & EMPTY == 0 && self.read(MAIL0_READ) == message {
+      if !self.read(MAIL0_STATUS).get_bit::<30>() && self.read(MAIL0_READ) == message {
         return Some(());
       }
       spin_loop();

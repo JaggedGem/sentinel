@@ -9,6 +9,7 @@ test = false
 bench = false
 
 [dependencies]
+sentinel-bitops.workspace = true
 sentinel-layout.workspace = true
 
 [build-dependencies]

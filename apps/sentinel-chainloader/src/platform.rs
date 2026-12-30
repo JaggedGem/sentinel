@@ -1,3 +1,5 @@
+use sentinel_bitops::{BitOps, field_mask};
+
 use core::ptr::{read_volatile, write_volatile};
 
 pub const PERIPHERAL_BASE: usize = 0x3F00_0000;
@@ -31,11 +33,9 @@ pub fn init_uart_pins() {
   unsafe {
     let mut selector = read_volatile(GPFSEL1 as *const u32);
 
-    // Clear the function selection for GPIO 14 and 15.
-    selector &= !((0b111 << 12) | (0b111 << 15));
-
-    // Set both pins to alternate function 0.
-    selector |= (0b100 << 12) | (0b100 << 15);
+    // Set GPIO 14 and 15 to alternate function 0.
+    selector.set_field::<12, 3>(0b100);
+    selector.set_field::<15, 3>(0b100);
 
     write_volatile(GPFSEL1 as *mut u32, selector);
 
@@ -43,7 +43,7 @@ pub fn init_uart_pins() {
     write_volatile(GPPUD as *mut u32, 0);
     delay_us(10);
 
-    write_volatile(GPPUDCLK0 as *mut u32, (1 << 14) | (1 << 15));
+    write_volatile(GPPUDCLK0 as *mut u32, field_mask!(u32, 14, 2));
 
     delay_us(10);
 

@@ -1,0 +1,4 @@
+[package]
+name = "sentinel-bitops"
+version.workspace = true
+edition.workspace = true

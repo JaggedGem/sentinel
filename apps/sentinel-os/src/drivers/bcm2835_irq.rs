@@ -1,3 +1,5 @@
+use sentinel_bitops::BitOps;
+
 use core::ptr::{read_volatile, write_volatile};
 
 use crate::arch::aarch64::cpu::data_sync_barrier;
@@ -15,7 +17,7 @@ const DISABLE_IRQS_2: usize = IRQ_BASE + 0x220; // Disable interrupts 32–63
 const DISABLE_BASIC_IRQS: usize = IRQ_BASE + 0x224; // Disable basic interrupts
 
 // Basic pending bits 8–20 report bank summaries and peripheral IRQ shortcuts.
-pub const BASIC_IRQ_MASK: u32 = 0xFF;
+pub const BASIC_IRQ_MASK: u32 = sentinel_bitops::field_mask!(u32, 0, 8);
 
 pub fn init() {
   // disable all peripheral interrupts
@@ -35,8 +37,8 @@ pub fn init() {
 
 fn peripheral_irq_bit(id: u32, bank_1: usize, bank_2: usize) -> (usize, u32) {
   match id {
-    0..=31 => (bank_1, 1 << id),
-    32..=63 => (bank_2, 1 << (id - 32)),
+    0..=31 => (bank_1, u32::bit_mask_at(id)),
+    32..=63 => (bank_2, u32::bit_mask_at(id - 32)),
     _ => panic!("Invalid peripheral interrupt id ({}) provided", id),
   }
 }

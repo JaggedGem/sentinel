@@ -91,9 +91,13 @@ Run the register and board-revision decoder tests on the host from the repositor
 
 ~~~sh
 mkdir -p target/hardware-tests
-rustc --edition 2024 --test apps/sentinel-os/src/arch/aarch64/cpuid.rs -o target/hardware-tests/cpuid
+rustc --edition 2024 --crate-name sentinel_bitops --crate-type rlib \
+  crates/sentinel-bitops/src/lib.rs --out-dir target/hardware-tests
+rustc --edition 2024 --test apps/sentinel-os/src/arch/aarch64/cpuid.rs \
+  --extern sentinel_bitops=target/hardware-tests/libsentinel_bitops.rlib -o target/hardware-tests/cpuid
 target/hardware-tests/cpuid
-rustc --edition 2024 --test apps/sentinel-os/src/platform/rpi3/revision.rs -o target/hardware-tests/revision
+rustc --edition 2024 --test apps/sentinel-os/src/platform/rpi3/revision.rs \
+  --extern sentinel_bitops=target/hardware-tests/libsentinel_bitops.rlib -o target/hardware-tests/revision
 target/hardware-tests/revision
 ~~~
 

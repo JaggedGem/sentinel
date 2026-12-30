@@ -1,3 +1,5 @@
+use sentinel_bitops::BitOps;
+
 use core::arch::{asm, global_asm};
 
 use crate::{
@@ -69,7 +71,7 @@ pub fn irq_is_masked() -> bool {
     asm!("mrs {daif}, daif", daif = out(reg) daif, options(nostack, preserves_flags));
   }
 
-  daif & (1 << 7) != 0
+  daif.get_bit::<7>()
 }
 
 #[inline]
@@ -216,7 +218,7 @@ impl ExceptionContext {
   }
 
   pub fn ec(&self) -> u8 {
-    ((self.esr >> 26) & 0x3F) as u8
+    self.esr.get_field::<26, 6>() as u8
   }
 
   pub fn exception_class_name(&self) -> &'static str {
@@ -238,6 +240,6 @@ impl ExceptionContext {
   }
 
   pub fn iss(&self) -> u32 {
-    (self.esr & 0x01FF_FFFF) as u32
+    self.esr.get_field::<0, 25>() as u32
   }
 }

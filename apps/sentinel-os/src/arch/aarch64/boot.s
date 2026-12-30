@@ -4,27 +4,27 @@
 .type _start, %function
 
 // Saved program status
-.equ SPSR_DAIF, (0xf << 6)
+.equ SPSR_DAIF, {spsr_daif}
 .equ SPSR_EL1H, 0b0101
 .equ SPSR_EL2H, 0b1001
 
 // Hypervisor configuration
-.equ HCR_RW, (1 << 31)
+.equ HCR_RW, {hcr_rw}
 
 // Secure configuration
-.equ SCR_NS,  (1 << 0)
-.equ SCR_HCE, (1 << 8)
-.equ SCR_RW,  (1 << 10)
-.equ SCR_RES1, (3 << 4)
+.equ SCR_NS,  {scr_ns}
+.equ SCR_HCE, {scr_hce}
+.equ SCR_RW,  {scr_rw}
+.equ SCR_RES1, {scr_res1}
 
 _start:
   msr daifset, #0xf
 
   // Park secondary cores.
   mrs x0, mpidr_el1
-  tst x0, #0x00ffffff
+  tst x0, #{mpidr_aff0_to_aff2}
   b.ne .Lpark
-  tst x0, #0xff00000000
+  tst x0, #{mpidr_aff3}
   b.ne .Lpark
 
   // Determine the current exception level.

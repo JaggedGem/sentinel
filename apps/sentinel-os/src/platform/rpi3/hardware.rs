@@ -1,3 +1,5 @@
+use sentinel_bitops::BitOps;
+
 use super::{
   MAILBOX_BASE, PERIPHERAL_BASE, VIDEOCORE_RAM_ALIAS,
   revision::{BoardRevision, decode_revision},
@@ -52,8 +54,11 @@ pub fn board_info(clock: &Clock) -> BoardInfo {
   BoardInfo {
     firmware_model: property_word(clock, GET_BOARD_MODEL, &[]),
     revision: property_word(clock, GET_BOARD_REVISION, &[]).map(|raw| (raw, decode_revision(raw))),
-    serial: property(clock, GET_BOARD_SERIAL, &[])
-      .map(|[low, high]| (u64::from(high) << 32) | u64::from(low)),
+    serial: property(clock, GET_BOARD_SERIAL, &[]).map(|[low, high]| {
+      let mut serial = u64::from(low);
+      serial.set_field::<32, 32>(u64::from(high));
+      serial
+    }),
     arm_memory: memory_region(clock, GET_ARM_MEMORY),
     videocore_memory: memory_region(clock, GET_VC_MEMORY),
     firmware_revision: property_word(clock, GET_FIRMWARE_REVISION, &[]),
@@ -77,8 +82,8 @@ impl ThrottleStatus {
     .map(|(bit, name)| {
       (
         name,
-        self.0 & (1 << bit) != 0,
-        self.0 & (1 << (bit + 16)) != 0,
+        self.0.has_any(u32::bit_mask_at(bit)),
+        self.0.has_any(u32::bit_mask_at(bit + 16)),
       )
     })
   }

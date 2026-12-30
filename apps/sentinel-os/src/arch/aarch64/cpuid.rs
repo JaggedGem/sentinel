@@ -1,3 +1,5 @@
+use sentinel_bitops::BitOps;
+
 pub struct MIDRMeta {
   pub implementer: u64,
   pub variant: u64,
@@ -61,26 +63,13 @@ impl MIDRMeta {
   }
 }
 
-/// Extracts bits n through m (inclusive),
-/// using zero-based numbering from the least significant bit.
-const fn get_bits(val: u64, n: u32, m: u32) -> u64 {
-  let width = m - n + 1;
-  // Handle full 64-bit extraction without shift overflow
-  let mask = if width == 64 {
-    u64::MAX
-  } else {
-    (1u64 << width) - 1
-  };
-  (val >> n) & mask
-}
-
 pub fn parse_midr(value: u64) -> MIDRMeta {
   MIDRMeta {
-    implementer: get_bits(value, 24, 31),
-    variant: get_bits(value, 20, 23),
-    architecture: get_bits(value, 16, 19),
-    part_number: get_bits(value, 4, 15),
-    revision: get_bits(value, 0, 3),
+    implementer: value.get_field::<24, 8>(),
+    variant: value.get_field::<20, 4>(),
+    architecture: value.get_field::<16, 4>(),
+    part_number: value.get_field::<4, 12>(),
+    revision: value.get_field::<0, 4>(),
   }
 }
 
@@ -88,10 +77,10 @@ pub fn parse_midr(value: u64) -> MIDRMeta {
 pub fn parse_mpidr(value: u64) -> [u8; 4] {
   // The byte between Aff3 and Aff2 contains flags, not another affinity level.
   [
-    get_bits(value, 32, 39) as u8,
-    get_bits(value, 16, 23) as u8,
-    get_bits(value, 8, 15) as u8,
-    get_bits(value, 0, 7) as u8,
+    value.get_field::<32, 8>() as u8,
+    value.get_field::<16, 8>() as u8,
+    value.get_field::<8, 8>() as u8,
+    value.get_field::<0, 8>() as u8,
   ]
 }
 
@@ -114,8 +103,8 @@ fn fp_support(field: u64) -> FpSupport {
 
 pub fn parse_pfr0(value: u64) -> (FpSupport, FpSupport) {
   (
-    fp_support(get_bits(value, 16, 19)),
-    fp_support(get_bits(value, 20, 23)),
+    fp_support(value.get_field::<16, 4>()),
+    fp_support(value.get_field::<20, 4>()),
   )
 }
 
@@ -126,20 +115,20 @@ pub struct MemoryFeatures {
 
 pub fn parse_mmfr0(value: u64) -> MemoryFeatures {
   let physical_address_bits = [32, 36, 40, 42, 44, 48, 52, 56]
-    .get(get_bits(value, 0, 3) as usize)
+    .get(value.get_field::<0, 4>() as usize)
     .copied();
   // TGran16 encodes absence as zero. TGran4 and TGran64 use 0xf for absence.
-  let granule_4k = match get_bits(value, 28, 31) {
+  let granule_4k = match value.get_field::<28, 4>() {
     0 | 1 => Some(true),
     0xf => Some(false),
     _ => None,
   };
-  let granule_16k = match get_bits(value, 20, 23) {
+  let granule_16k = match value.get_field::<20, 4>() {
     0 => Some(false),
     1 | 2 => Some(true),
     _ => None,
   };
-  let granule_64k = match get_bits(value, 24, 27) {
+  let granule_64k = match value.get_field::<24, 4>() {
     0 => Some(true),
     0xf => Some(false),
     _ => None,
@@ -151,17 +140,17 @@ pub fn parse_mmfr0(value: u64) -> MemoryFeatures {
 }
 
 pub fn parse_isar0_crypto(value: u64) -> [(&'static str, bool); 8] {
-  let aes = get_bits(value, 4, 7);
-  let sha2 = get_bits(value, 12, 15);
+  let aes = value.get_field::<4, 4>();
+  let sha2 = value.get_field::<12, 4>();
   [
     ("AES", matches!(aes, 1 | 2)),
     ("PMULL", aes == 2),
-    ("SHA-1", get_bits(value, 8, 11) == 1),
+    ("SHA-1", value.get_field::<8, 4>() == 1),
     ("SHA-256", matches!(sha2, 1 | 2)),
     ("SHA-512", sha2 == 2),
-    ("SHA-3", get_bits(value, 32, 35) == 1),
-    ("SM3", get_bits(value, 36, 39) == 1),
-    ("SM4", get_bits(value, 40, 43) == 1),
+    ("SHA-3", value.get_field::<32, 4>() == 1),
+    ("SM3", value.get_field::<36, 4>() == 1),
+    ("SM4", value.get_field::<40, 4>() == 1),
   ]
 }
 

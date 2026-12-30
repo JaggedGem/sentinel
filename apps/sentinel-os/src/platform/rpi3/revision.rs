@@ -1,3 +1,5 @@
+use sentinel_bitops::BitOps;
+
 #[derive(Debug, PartialEq, Eq)]
 pub enum BoardRevision {
   New(NewRevision),
@@ -96,18 +98,18 @@ pub fn manufacturer_name(code: u8) -> Option<&'static str> {
 }
 
 pub fn decode_revision(raw: u32) -> BoardRevision {
-  if raw & (1 << 23) != 0 {
+  if raw.get_bit::<23>() {
     return BoardRevision::New(NewRevision {
-      model: ((raw >> 4) & 0xff) as u8,
-      processor: ((raw >> 12) & 0xf) as u8,
-      manufacturer: ((raw >> 16) & 0xf) as u8,
-      memory: ((raw >> 20) & 0x7) as u8,
-      pcb: (raw & 0xf) as u8,
+      model: raw.get_field::<4, 8>() as u8,
+      processor: raw.get_field::<12, 4>() as u8,
+      manufacturer: raw.get_field::<16, 4>() as u8,
+      memory: raw.get_field::<20, 3>() as u8,
+      pcb: raw.get_field::<0, 4>() as u8,
     });
   }
 
   // Older boards use a lookup table. High flag bits do not identify the board.
-  let (model, manufacturer, ram_mib, pcb) = match raw & 0x00ff_ffff {
+  let (model, manufacturer, ram_mib, pcb) = match raw.get_field::<0, 24>() {
     0x0002 | 0x0003 => (0x01, EGOMAN, Some(256), "1.0"),
     0x0004 => (0x01, SONY_UK, Some(256), "2.0"),
     0x0005 => (0x01, QISDA, Some(256), "2.0"),
