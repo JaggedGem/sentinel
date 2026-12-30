@@ -38,8 +38,8 @@ pub const BUFFER_WORDS: usize = 64;
 #[repr(C, align(64))]
 struct MessageBuffer([u32; BUFFER_WORDS]);
 
-#[derive(Debug)]
-pub enum Error {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MailboxError {
   InvalidMessage,
   BufferOutsideRam,
   WriteTimeout,
@@ -73,14 +73,19 @@ impl Mailbox {
 
   /// A timeout after submission leaves the buffer owned by firmware.
   /// A later call must collect that response before overwriting the buffer.
-  pub fn exchange(&mut self, clock: &Clock, channel: u32, words: &mut [u32]) -> Result<(), Error> {
+  pub fn exchange(
+    &mut self,
+    clock: &Clock,
+    channel: u32,
+    words: &mut [u32],
+  ) -> Result<(), MailboxError> {
     if channel > CHANNEL_MASK || words.is_empty() || words.len() > BUFFER_WORDS {
-      return Err(Error::InvalidMessage);
+      return Err(MailboxError::InvalidMessage);
     }
     let buffer = self.buffer.get().cast::<u32>();
     let address = buffer.addr();
     if address >= self.ram_limit || size_of::<MessageBuffer>() > self.ram_limit - address {
-      return Err(Error::BufferOutsideRam);
+      return Err(MailboxError::BufferOutsideRam);
     }
     // BCM2837 exposes ARM RAM to VideoCore through an uncached bus alias.
     // The aligned address leaves the low nibble free for the channel.
@@ -95,7 +100,7 @@ impl Mailbox {
       // static buffer only after receiving the exact outstanding reply.
       self
         .wait_for_reply(pending, start, ticks)
-        .ok_or(Error::PreviousResponsePending)?;
+        .ok_or(MailboxError::PreviousResponsePending)?;
       self.pending = None;
       cpu::data_sync_barrier();
     }
@@ -116,7 +121,7 @@ impl Mailbox {
 
     loop {
       if timer::counter().wrapping_sub(start) >= ticks {
-        return Err(Error::WriteTimeout);
+        return Err(MailboxError::WriteTimeout);
       }
       if !self.read(MAIL1_STATUS).get_bit::<STATUS_FULL_INDEX>() {
         break;
@@ -128,7 +133,7 @@ impl Mailbox {
 
     self
       .wait_for_reply(message, start, ticks)
-      .ok_or(Error::ResponseTimeout)?;
+      .ok_or(MailboxError::ResponseTimeout)?;
     self.pending = None;
 
     // Observe the FIFO read before touching RAM. Drop any cache lines filled

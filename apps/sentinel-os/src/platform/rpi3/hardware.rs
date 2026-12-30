@@ -14,7 +14,7 @@ use super::{
 };
 use crate::{
   drivers::bcm2835_mailbox::Mailbox,
-  firmware::rpi_property::{self, Error},
+  firmware::rpi_property::{self, PropertyError},
   sync::critical_section::IrqMutex,
   time::Clock,
 };
@@ -55,12 +55,12 @@ pub struct MemoryInfo {
 }
 
 pub struct BoardInfo {
-  pub firmware_model: Result<u32, Error>,
-  pub revision: Result<(u32, BoardRevision), Error>,
-  pub serial: Result<u64, Error>,
-  pub arm_memory: Result<MemoryInfo, Error>,
-  pub videocore_memory: Result<MemoryInfo, Error>,
-  pub firmware_revision: Result<u32, Error>,
+  pub firmware_model: Result<u32, PropertyError>,
+  pub revision: Result<(u32, BoardRevision), PropertyError>,
+  pub serial: Result<u64, PropertyError>,
+  pub arm_memory: Result<MemoryInfo, PropertyError>,
+  pub videocore_memory: Result<MemoryInfo, PropertyError>,
+  pub firmware_revision: Result<u32, PropertyError>,
 }
 
 pub fn board_info(clock: &Clock) -> BoardInfo {
@@ -78,7 +78,7 @@ pub fn board_info(clock: &Clock) -> BoardInfo {
   }
 }
 
-fn memory_region(clock: &Clock, tag: u32) -> Result<MemoryInfo, Error> {
+fn memory_region(clock: &Clock, tag: u32) -> Result<MemoryInfo, PropertyError> {
   property(clock, tag, &[]).map(|[base, size_bytes]| MemoryInfo { base, size_bytes })
 }
 
@@ -106,13 +106,13 @@ impl ThrottleStatus {
 }
 
 pub struct Sensors {
-  pub temperature_millicelsius: Result<i32, Error>,
-  pub requested_clock_hz: Result<u32, Error>,
-  pub measured_clock_hz: Result<u32, Error>,
-  pub min_clock_hz: Result<u32, Error>,
-  pub max_clock_hz: Result<u32, Error>,
-  pub throttled: Result<ThrottleStatus, Error>,
-  pub voltages_microvolts: [(&'static str, Result<u32, Error>); 4],
+  pub temperature_millicelsius: Result<i32, PropertyError>,
+  pub requested_clock_hz: Result<u32, PropertyError>,
+  pub measured_clock_hz: Result<u32, PropertyError>,
+  pub min_clock_hz: Result<u32, PropertyError>,
+  pub max_clock_hz: Result<u32, PropertyError>,
+  pub throttled: Result<ThrottleStatus, PropertyError>,
+  pub voltages_microvolts: [(&'static str, Result<u32, PropertyError>); 4],
 }
 
 pub fn sensors(clock: &Clock) -> Sensors {
@@ -128,7 +128,7 @@ pub fn sensors(clock: &Clock) -> Sensors {
     voltages_microvolts: [(1, "Core"), (2, "SDRAM C"), (3, "SDRAM P"), (4, "SDRAM I")].map(
       |(id, label)| {
         let voltage = indexed_property(clock, GET_VOLTAGE, id).and_then(|value| match value {
-          0 | 0x8000_0000 => Err(Error::Unsupported),
+          0 | 0x8000_0000 => Err(PropertyError::Unsupported),
           _ => Ok(value),
         });
         (label, voltage)
@@ -137,29 +137,33 @@ pub fn sensors(clock: &Clock) -> Sensors {
   }
 }
 
-fn arm_clock(clock: &Clock, tag: u32) -> Result<u32, Error> {
+fn arm_clock(clock: &Clock, tag: u32) -> Result<u32, PropertyError> {
   match indexed_property(clock, tag, ARM_CLOCK_ID)? {
-    0 => Err(Error::Unsupported),
+    0 => Err(PropertyError::Unsupported),
     rate => Ok(rate),
   }
 }
 
-fn indexed_property(clock: &Clock, tag: u32, id: u32) -> Result<u32, Error> {
+fn indexed_property(clock: &Clock, tag: u32, id: u32) -> Result<u32, PropertyError> {
   let [response_id, value] = property(clock, tag, &[id])?;
   if response_id != id {
-    return Err(Error::InvalidResponse);
+    return Err(PropertyError::InvalidResponse);
   }
   Ok(value)
 }
 
-fn property_word(clock: &Clock, tag: u32, input: &[u32]) -> Result<u32, Error> {
+fn property_word(clock: &Clock, tag: u32, input: &[u32]) -> Result<u32, PropertyError> {
   property(clock, tag, input).map(|[value]| value)
 }
 
-fn property<const N: usize>(clock: &Clock, tag: u32, input: &[u32]) -> Result<[u32; N], Error> {
+fn property<const N: usize>(
+  clock: &Clock,
+  tag: u32,
+  input: &[u32],
+) -> Result<[u32; N], PropertyError> {
   MAILBOX.with(|mailbox| rpi_property::request(mailbox, clock, tag, input))
 }
 
-pub fn get_arm_memory(clock: &Clock) -> Result<MemoryInfo, Error> {
+pub fn get_arm_memory(clock: &Clock) -> Result<MemoryInfo, PropertyError> {
   memory_region(clock, GET_ARM_MEMORY)
 }

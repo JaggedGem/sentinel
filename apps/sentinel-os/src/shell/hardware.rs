@@ -8,7 +8,7 @@
 use core::fmt::{self, Display};
 
 use crate::{
-  firmware::rpi_property::Error,
+  firmware::rpi_property::PropertyError,
   platform::{
     hardware::{self, MemoryInfo},
     revision::{BoardRevision, manufacturer_name, model_name},
@@ -154,7 +154,7 @@ fn yes_no(value: bool) -> &'static str {
 
 fn print_value<T, D: Display>(
   label: impl Display,
-  value: Result<T, Error>,
+  value: Result<T, PropertyError>,
   format: impl FnOnce(T) -> D,
 ) {
   match value {

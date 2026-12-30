@@ -8,7 +8,7 @@
 use sentinel_bitops::{BitField, BitOps};
 
 use crate::{
-  drivers::bcm2835_mailbox::{BUFFER_WORDS, Error as MailboxError, Mailbox},
+  drivers::bcm2835_mailbox::{BUFFER_WORDS, Mailbox, MailboxError},
   time::Clock,
 };
 
@@ -22,7 +22,7 @@ const VALUE_OFFSET: usize = 5;
 const OVERHEAD_WORDS: usize = VALUE_OFFSET + 1;
 
 #[derive(Debug)]
-pub enum Error {
+pub enum PropertyError {
   Mailbox(MailboxError),
   InvalidRequest,
   Rejected,
@@ -30,7 +30,7 @@ pub enum Error {
   Unsupported,
 }
 
-impl core::fmt::Display for Error {
+impl core::fmt::Display for PropertyError {
   fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
     formatter.write_str(match self {
       Self::Mailbox(error) => match error {
@@ -55,10 +55,10 @@ pub fn request<const N: usize>(
   clock: &Clock,
   tag: u32,
   input: &[u32],
-) -> Result<[u32; N], Error> {
+) -> Result<[u32; N], PropertyError> {
   let value_words = N.max(input.len());
   if tag == 0 || value_words > BUFFER_WORDS - OVERHEAD_WORDS {
-    return Err(Error::InvalidRequest);
+    return Err(PropertyError::InvalidRequest);
   }
 
   // Two message header words, three tag header words, payload, and a zero end tag.
@@ -74,18 +74,18 @@ pub fn request<const N: usize>(
 
   mailbox
     .exchange(clock, CHANNEL, words)
-    .map_err(Error::Mailbox)?;
+    .map_err(PropertyError::Mailbox)?;
 
   if words[0] != size_bytes {
-    return Err(Error::InvalidResponse);
+    return Err(PropertyError::InvalidResponse);
   }
   match words[1] {
     SUCCESS => {}
-    PARSE_ERROR => return Err(Error::Rejected),
-    _ => return Err(Error::InvalidResponse),
+    PARSE_ERROR => return Err(PropertyError::Rejected),
+    _ => return Err(PropertyError::InvalidResponse),
   }
   if words[2] != tag || words[3] != value_bytes || words[VALUE_OFFSET + value_words] != 0 {
-    return Err(Error::InvalidResponse);
+    return Err(PropertyError::InvalidResponse);
   }
   let response = words[4];
   let response_bytes =
@@ -93,12 +93,12 @@ pub fn request<const N: usize>(
   // Firmware can ignore unsupported tags. Some implementations also
   // acknowledge the tag with an empty result.
   if !response.has_any(RESPONSE_BIT) || (N > 0 && response_bytes == 0) {
-    return Err(Error::Unsupported);
+    return Err(PropertyError::Unsupported);
   }
   // The length can describe a newer response that firmware truncated to our
   // buffer. We only read the known prefix, which must be present in full.
   if response_bytes < (N * size_of::<u32>()) as u32 {
-    return Err(Error::InvalidResponse);
+    return Err(PropertyError::InvalidResponse);
   }
   let mut payload = [0; N];
   payload.copy_from_slice(&words[VALUE_OFFSET..VALUE_OFFSET + N]);

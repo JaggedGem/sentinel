@@ -8,21 +8,21 @@
 use core::fmt;
 
 use crate::{
-  firmware,
+  firmware::rpi_property::PropertyError,
   memory::{
     self,
     address::{MemoryAddress, PhysAddr},
     layout::KernelLayout,
     map::{MemoryMap, MemoryMapBuilder, MemoryMapError, ReservationKind},
-    region::MemoryRegion,
+    region::{MemoryRegion, RangeError},
   },
   platform::{PERIPHERAL_BASE, hardware},
   time::Clock,
 };
 
 pub enum MemoryError {
-  Firmware(firmware::rpi_property::Error),
-  InvalidRegion(memory::region::RangeError),
+  Firmware(PropertyError),
+  InvalidRegion(RangeError),
   OutsideRamBounds,
   MemoryMap(MemoryMapError),
 }
@@ -38,8 +38,8 @@ impl fmt::Debug for MemoryError {
   }
 }
 
-impl From<firmware::rpi_property::Error> for MemoryError {
-  fn from(value: firmware::rpi_property::Error) -> Self {
+impl From<PropertyError> for MemoryError {
+  fn from(value: PropertyError) -> Self {
     Self::Firmware(value)
   }
 }

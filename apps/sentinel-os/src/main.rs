@@ -23,10 +23,10 @@ use core::fmt;
 use core::panic::PanicInfo;
 use drivers::uart;
 
-use crate::memory::layout::KernelLayout;
 use crate::platform::memory::memory_map;
 #[cfg(feature = "rpi3")]
 use crate::platform::watchdog;
+use crate::{arch::aarch64::mmu, memory::layout::KernelLayout};
 
 use crate::{
   arch::aarch64::{cpu, exceptions, timer},
@@ -60,7 +60,14 @@ pub extern "C" fn kernel_main() -> ! {
 
   timer::disable();
 
+  unsafe {
+    mmu::init();
+  }
+
   init_interrupts();
+
+  #[cfg(feature = "rpi3")]
+  watchdog::init(&clock);
 
   println!("SentinelOS");
   println!("Platform: {}", platform::NAME);
@@ -83,9 +90,6 @@ pub extern "C" fn kernel_main() -> ! {
     "Reserved memory: {}\n",
     ByteSize(mem_map.unavailable_size())
   );
-
-  #[cfg(feature = "rpi3")]
-  watchdog::init(&clock);
 
   let mut shell = Shell::new(&clock);
 

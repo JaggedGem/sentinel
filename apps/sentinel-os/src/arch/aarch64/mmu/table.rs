@@ -70,7 +70,7 @@ impl TranslationTable {
     self.entries = [Descriptor::invalid(); _];
   }
 
-  pub fn addr(&self) -> VirtAddr {
+  pub fn virt_addr(&self) -> VirtAddr {
     VirtAddr::new(self.entries.as_ptr().addr())
   }
 }

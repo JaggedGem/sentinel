@@ -5,4 +5,5 @@
 
 pub mod critical_section;
 pub mod ring_buffer;
+pub mod static_cell;
 pub mod wait;
