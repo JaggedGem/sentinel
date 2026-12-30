@@ -1,4 +1,11 @@
 #!/usr/bin/env fish
+# Prepare the Pi boot partition from a raw image and a matching firmware set. DTB means
+# device tree blob.
+#
+# References
+# - [Installation procedure](../README.md#install-the-chainloader-on-the-sd-card-once)
+# - [Pinned firmware boot directory](https://github.com/raspberrypi/firmware/tree/9e4cd2592a1012a79b70e1abe6ed71953c4a0c37/boot)
+
 
 function die
     printf 'Error: %s\n' "$argv" >&2

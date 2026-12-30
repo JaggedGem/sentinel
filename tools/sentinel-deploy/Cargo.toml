@@ -1,3 +1,8 @@
+# Build the Linux serial deployment utility.
+#
+# References
+# - [Build contract](../../README.md#build-deploy-and-open-the-console)
+
 [package]
 name = "sentinel-deploy"
 version.workspace = true

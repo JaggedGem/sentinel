@@ -1,3 +1,10 @@
+//! Dispatch commands from the serial console. Board-specific commands are selected at build
+//! time. The Power State Coordination Interface (PSCI) reports its version as two 16-bit fields.
+//!
+//! References
+//! - [Line editing](../console.rs#L12)
+//! - [Hardware command checks](../../../../README.md#verify-hardware-information)
+
 use sentinel_bitops::BitOps;
 
 mod args;

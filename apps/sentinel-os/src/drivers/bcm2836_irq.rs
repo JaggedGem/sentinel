@@ -1,3 +1,10 @@
+//! Route local and graphics processor (GPU) interrupts to core 0. The performance
+//! monitoring unit (PMU) and local timer have independent controls.
+//!
+//! References
+//! - [BCM2836 §3.2, interrupt routing](https://datasheets.raspberrypi.com/bcm2836/bcm2836-peripherals.pdf#page=4)
+//! - [BCM2836 §§4.4–4.11, control and source registers](https://datasheets.raspberrypi.com/bcm2836/bcm2836-peripherals.pdf#page=11)
+
 use sentinel_bitops::{BitField, BitOps, bit_mask};
 
 use core::ptr::{read_volatile, write_volatile};
@@ -10,6 +17,8 @@ const GPU_IRQ_TARGET_CORE: BitField = BitField::new(0, 2);
 const LOCAL_BASE: usize = 0x40000000;
 const CORE0_TIMER_CONTROL: usize = LOCAL_BASE + 0x40;
 const CORE0_IRQ_SOURCE: usize = LOCAL_BASE + 0x60;
+// CNTPNS is the non-secure physical timer. IRQ and FIQ select normal and
+// fast interrupt delivery respectively.
 pub(crate) const CNTPNSIRQ_MASK: u32 = bit_mask!(u32, 1); // the bit at index 1 corresponds to the IRQ Non-secure Physical Timer
 const CNTPNSFIQ_MASK: u32 = bit_mask!(u32, 5); // the bit at index 5 corresponds to the FIQ Non-secure Physical Timer
 

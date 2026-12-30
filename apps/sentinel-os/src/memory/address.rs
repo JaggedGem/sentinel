@@ -1,3 +1,10 @@
+//! Keep physical and virtual addresses distinct. Alignment arguments are powers of two in
+//! bytes. Checked operations report overflow with None.
+//!
+//! References
+//! - [Physical range arithmetic](region.rs#L46)
+//! - [Virtual address limits](../arch/aarch64/mmu/mod.rs#L11)
+
 use sentinel_bitops::BitOps;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]

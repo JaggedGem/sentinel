@@ -1,3 +1,10 @@
+//! Memory management unit (MMU) translation geometry. Virtual addresses (VA) and physical
+//! addresses (PA) each use a 32-bit window in this kernel.
+//!
+//! References
+//! - [Arm Memory management §7, translation granules and block sizes](https://developer.arm.com/-/media/Arm%20Developer%20Community/PDF/Learn%20the%20Architecture/LearnTheArchitecture-MemoryManagement-101811_0100_00_en.pdf#page=18)
+//! - [Address bounds](address.rs#L31)
+
 pub mod address;
 pub mod descriptor;
 

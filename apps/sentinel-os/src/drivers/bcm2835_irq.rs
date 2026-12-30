@@ -1,3 +1,9 @@
+//! Route peripheral interrupt requests (IRQs) through two 32-bit banks. Basic pending also
+//! contains summary bits. FIQ is the separate fast interrupt path.
+//!
+//! References
+//! - [BCM2835 §7, interrupt controller](https://datasheets.raspberrypi.com/bcm2835/bcm2835-peripherals.pdf#page=109)
+
 use sentinel_bitops::BitOps;
 
 use core::ptr::{read_volatile, write_volatile};

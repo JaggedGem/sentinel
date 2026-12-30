@@ -1,3 +1,9 @@
+//! Unsigned word operations for registers and descriptors. Bit zero is the least
+//! significant bit.
+//!
+//! References
+//! - [Descriptor field encoding](../../../apps/sentinel-os/src/arch/aarch64/mmu/descriptor.rs#L113)
+
 #![no_std]
 
 mod bit_field;

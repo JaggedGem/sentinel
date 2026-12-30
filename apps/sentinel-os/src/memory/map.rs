@@ -1,3 +1,10 @@
+//! Build a physical memory map without heap allocation. Reservations may overlap. Only
+//! whole pages outside their union are usable.
+//!
+//! References
+//! - [Region subtraction](region.rs#L81)
+//! - [Page size](../../../../crates/sentinel-layout/constants.rs#L10)
+
 use core::iter::from_fn;
 
 use crate::memory::{
@@ -65,7 +72,7 @@ impl MemoryMapBuilder {
     }
   }
 
-  // a reservation should lie between the start and end of ram
+  /// Record a range entirely inside RAM. Overlapping reservations retain their individual labels.
   pub fn reserve(
     &mut self,
     region: MemoryRegion,
@@ -118,6 +125,9 @@ impl MemoryMap {
     self.usable_regions().map(|region| region.size()).sum()
   }
 
+  /// Walk reservations in ascending address order. Once a gap lies to the
+  /// left of the next reservation, no later entry can cover it. Round both
+  /// ends inward to keep partially reserved pages out of the result.
   pub fn usable_regions(&self) -> impl Iterator<Item = MemoryRegion> + '_ {
     let mut remaining = Some(self.ram);
     let mut reservations = self.reservations();

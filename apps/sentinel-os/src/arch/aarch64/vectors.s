@@ -1,3 +1,11 @@
+// Each group of four vectors identifies the source exception level (EL) and stack pointer
+// (SP). The slot within the group selects synchronous, normal interrupt (IRQ), fast
+// interrupt (FIQ) or system error (SError).
+//
+// References
+// - [Arm Exception model §6, vector offsets and stack selection](https://developer.arm.com/-/media/Arm%20Developer%20Community/PDF/Learn%20the%20Architecture/Exception%20model.pdf#page=16)
+// - [Rust stack frame](exceptions.rs#L175)
+
 .section .text.exceptions, "ax", %progbits
 
 // ============================================================
@@ -6,6 +14,8 @@
 
 .macro vector_entry number
 .Lvector\@:
+  // Reserve 36 eight-byte slots. Keep offsets in sync with ExceptionContext
+  // and preserve the required 16-byte stack alignment across the Rust call.
   sub sp, sp, #288
 
   // Preserve x0 and x1 before using them.

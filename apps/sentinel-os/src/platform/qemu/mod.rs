@@ -1,3 +1,10 @@
+//! Device addresses for the QEMU virt machine. The emulated serial controller needs no pin
+//! multiplexing.
+//!
+//! References
+//! - [QEMU base memory map](https://github.com/qemu/qemu/blob/v9.2.0/hw/arm/virt.c#L159-L221)
+//! - [Emulator arguments](../../../../../.cargo/config.toml#L15)
+
 pub mod interrupts;
 pub mod memory;
 pub mod power;

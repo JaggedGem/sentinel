@@ -1,3 +1,11 @@
+//! Exchange shared-buffer addresses with VideoCore. Mailbox 1 sends requests and mailbox 0
+//! receives replies. The low four address bits carry the channel number.
+//!
+//! References
+//! - [Raspberry Pi mailbox read and write procedure](https://github.com/raspberrypi/firmware/wiki/Accessing-mailboxes#general-procedure)
+//! - [Raspberry Pi mailbox FULL and EMPTY status masks](https://github.com/raspberrypi/firmware/wiki/Accessing-mailboxes#sample-code)
+//! - [Firmware mailbox messages and buffer contents](https://github.com/raspberrypi/firmware/wiki/Mailbox-property-interface#:~:text=Mailbox%20messages)
+
 use sentinel_bitops::BitOps;
 
 use core::{
@@ -63,6 +71,8 @@ impl Mailbox {
     }
   }
 
+  /// A timeout after submission leaves the buffer owned by firmware.
+  /// A later call must collect that response before overwriting the buffer.
   pub fn exchange(&mut self, clock: &Clock, channel: u32, words: &mut [u32]) -> Result<(), Error> {
     if channel > CHANNEL_MASK || words.is_empty() || words.len() > BUFFER_WORDS {
       return Err(Error::InvalidMessage);

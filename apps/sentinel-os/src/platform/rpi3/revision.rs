@@ -1,3 +1,10 @@
+//! Decode legacy board codes by lookup and new-style codes by field. PCB means printed
+//! circuit board and SoC means system on chip.
+//!
+//! References
+//! - [Raspberry Pi revision code formats](https://www.raspberrypi.com/documentation/computers/raspberry-pi.html#raspberry-pi-revision-codes)
+//! - [Expected Pi 3B+ readings](../../../../../README.md#verify-hardware-information)
+
 use sentinel_bitops::{BitField, BitOps};
 
 const NEW_STYLE_INDEX: u32 = 23;

@@ -1,4 +1,9 @@
-/* WRCFG stands for "watchdog reset configuration"  */
+//! Power management (PM) watchdog. RSTC controls reset, RSTS records reset status and WDOG
+//! counts down in units of 1/65536 second.
+//!
+//! References
+//! - [Linux v6.12, BCM2835 watchdog control and reload](https://github.com/torvalds/linux/blob/v6.12/drivers/watchdog/bcm2835_wdt.c#L27-L116)
+//! - [Linux v6.12, Firmware halt convention](https://github.com/torvalds/linux/blob/v6.12/drivers/watchdog/bcm2835_wdt.c#L153-L178)
 
 use sentinel_bitops::{BitField, BitOps, bit_mask, field_mask};
 
@@ -16,6 +21,7 @@ const PM_RSTS: usize = PM_BASE + 0x20;
 const PM_WDOG: usize = PM_BASE + 0x24;
 // mask to keep only the 20 least significant bits
 const PM_WDOG_TIME_MASK: u32 = field_mask!(u32, 0, 20);
+// WRCFG selects the watchdog reset configuration within RSTC.
 const RSTC_WRCFG: BitField = BitField::new(4, 2);
 const WRCFG_FULL_RESET: u32 = 0b10;
 const PM_RSTC_WRCFG_FULL_RESET: u32 = WRCFG_FULL_RESET << RSTC_WRCFG.offset;

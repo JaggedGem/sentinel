@@ -1,3 +1,10 @@
+//! Configure the serial terminal and forward console traffic. DTR is the data terminal
+//! ready signal.
+//!
+//! References
+//! - [Linux terminal modes](https://man7.org/linux/man-pages/man3/termios.3.html#DESCRIPTION)
+//! - [Polling and readiness](https://man7.org/linux/man-pages/man2/poll.2.html#DESCRIPTION)
+
 use std::{
   io::{self, IsTerminal, Read, Write},
   os::fd::AsRawFd,

@@ -1,3 +1,8 @@
+# Provision the bare-metal target and binary inspection tools.
+#
+# References
+# - [Toolchain setup](README.md#set-up-the-toolchain)
+
 [toolchain]
 channel = "stable"
 components = [

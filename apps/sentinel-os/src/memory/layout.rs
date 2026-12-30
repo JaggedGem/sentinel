@@ -1,3 +1,10 @@
+//! Read linker symbol addresses as section boundaries. Writable memory extends through
+//! zero-initialized storage and the boot stack.
+//!
+//! References
+//! - [Pi kernel sections](../../linker/rpi3.ld#L13)
+//! - [QEMU kernel sections](../../linker/qemu-virt.ld#L13)
+
 use crate::memory::{
   address::{MemoryAddress, PhysAddr},
   region::MemoryRegion,

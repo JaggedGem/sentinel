@@ -1,3 +1,10 @@
+//! Service the physical timer interrupt and the peripheral controller behind the graphics
+//! processor (GPU) interrupt line. The serial interrupt is in the second peripheral bank.
+//!
+//! References
+//! - [Local controller routing](https://datasheets.raspberrypi.com/bcm2836/bcm2836-peripherals.pdf#page=4)
+//! - [Peripheral interrupt banks](https://datasheets.raspberrypi.com/bcm2835/bcm2835-peripherals.pdf#page=109)
+
 use sentinel_bitops::BitOps;
 
 use crate::{

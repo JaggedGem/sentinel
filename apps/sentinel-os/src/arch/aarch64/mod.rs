@@ -1,3 +1,8 @@
+//! Architecture support shared by the emulated and physical boards.
+//!
+//! References
+//! - [Kernel initialization order](../../main.rs#L51)
+
 pub mod cpu;
 pub mod cpuid;
 pub mod exceptions;

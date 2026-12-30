@@ -1,3 +1,13 @@
+//! Generic Interrupt Controller version 2 (GICv2). GICD denotes the distributor and GICC
+//! the CPU interface. Private peripheral interrupts (PPIs) are local to a core. Shared
+//! peripheral interrupts (SPIs) have programmable targets.
+//!
+//! References
+//! - [Arm GICv2 IHI 0048B.b §4.1.2, distributor register map](https://documentation-service.arm.com/static/5f8ff196f86e16515cdbf969#page=75)
+//! - [Arm GICv2 IHI 0048B.b §4.1.3, CPU interface register map](https://documentation-service.arm.com/static/5f8ff196f86e16515cdbf969#page=76)
+//! - [Arm Generic Timer §3.7, EL1 physical timer interrupt ID](https://developer.arm.com/-/media/Arm%20Developer%20Community/PDF/Learn%20the%20Architecture/Generic%20Timer.pdf#page=12)
+//! - [QEMU device addresses and interrupt assignments](https://github.com/qemu/qemu/blob/v9.2.0/hw/arm/virt.c#L159-L221)
+
 use sentinel_bitops::{BitField, BitOps};
 
 use core::ptr::{read_volatile, write_volatile};
@@ -17,7 +27,9 @@ const PPI_BASE: u32 = 16;
 const SPI_BASE: u32 = 32;
 const SPECIAL_ID_BASE: u32 = 1020;
 
-// Distributor registers
+// IS/IC pairs set and clear enable, pending and active bits. ICFGR selects
+// trigger mode and ITARGETSR routes shared interrupts to CPU interfaces.
+// CPENDSGIR clears pending software-generated interrupts (SGIs).
 const GICD_CTLR: usize = 0x000;
 const GICD_TYPER: usize = 0x004;
 const GICD_ISENABLER: usize = 0x100;
@@ -34,7 +46,8 @@ const ICFGR_IRQS_PER_REGISTER: u32 = u32::BITS / ICFGR_FIELD_WIDTH;
 const GICD_ICFGR: usize = 0xC00;
 const GICD_CPENDSGIR: usize = 0xF10;
 
-// CPU interface registers
+// PMR masks priorities, BPR sets the binary point for preemption, RPR
+// reports the running priority and HPPIR the highest-priority pending ID.
 const GICC_CTLR: usize = 0x000;
 const GICC_PMR: usize = 0x004;
 const GICC_BPR: usize = 0x008;
@@ -43,7 +56,7 @@ const GICC_EOIR: usize = 0x010;
 const GICC_RPR: usize = 0x014;
 const GICC_HPPIR: usize = 0x018;
 
-// These addresses and register widths belong to the QEMU virt GICv2 MMIO ranges.
+// These addresses and register widths belong to the QEMU virt GICv2 memory-mapped I/O (MMIO) ranges.
 #[inline]
 fn read_dist(offset: usize) -> u32 {
   unsafe { read_volatile((GICD_BASE + offset) as *const u32) }
@@ -112,6 +125,8 @@ pub fn set_trigger(id: u32, edge_triggered: bool) {
   write_dist(register, value);
 }
 
+/// Keep the entire interrupt acknowledge register (IAR) value for the
+/// end-of-interrupt register (EOIR). Dispatch uses only its interrupt ID.
 pub struct AcknowledgedInterrupt {
   raw: u32,
 }

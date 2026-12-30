@@ -1,3 +1,14 @@
+//! Decode processor identification (CPUID) registers separately from reading them so the
+//! decoders can run on the host.
+//!
+//! References
+//! - [Cortex-A53 §4.3.1, main ID (MIDR_EL1)](https://documentation-service.arm.com/static/5e907590c8052b1608761100#page=75)
+//! - [Cortex-A53 §4.3.2, multiprocessor affinity (MPIDR_EL1)](https://documentation-service.arm.com/static/5e907590c8052b1608761100#page=76)
+//! - [Cortex-A53 §4.3.18, processor features (ID_AA64PFR0_EL1)](https://documentation-service.arm.com/static/5e907590c8052b1608761100#page=98)
+//! - [Cortex-A53 §4.3.20, instruction set attributes (ID_AA64ISAR0_EL1)](https://documentation-service.arm.com/static/5e907590c8052b1608761100#page=101)
+//! - [Neoverse V1 §3.2.73, later ISAR0 fields including SHA3, SM3 and SM4](https://documentation-service.arm.com/static/6333fe3fda191e7fe057d03b#page=194)
+//! - [Cortex-A53 §4.3.21, memory model features (ID_AA64MMFR0_EL1)](https://documentation-service.arm.com/static/5e907590c8052b1608761100#page=102)
+
 use sentinel_bitops::{BitField, BitOps};
 
 const MIDR_IMPLEMENTER: BitField = BitField::new(24, 8);
@@ -123,6 +134,8 @@ fn fp_support(field: u64) -> FpSupport {
   }
 }
 
+/// Report floating-point (FP) and Advanced SIMD (single instruction, multiple
+/// data) support in that order. FP16 denotes half-precision arithmetic.
 pub fn parse_pfr0(value: u64) -> (FpSupport, FpSupport) {
   (
     fp_support(value.get_field::<{ PFR0_FP.offset }, { PFR0_FP.width }>()),
@@ -135,6 +148,8 @@ pub struct MemoryFeatures {
   pub stage1_granules: [(u8, Option<bool>); 3],
 }
 
+/// Decode the physical address range (PARange) and translation granules
+/// (TGran) in KiB. None preserves an unrecognized hardware encoding.
 pub fn parse_mmfr0(value: u64) -> MemoryFeatures {
   let physical_address_bits = [32, 36, 40, 42, 44, 48, 52, 56]
     .get(value.get_field::<{ MMFR0_PARANGE.offset }, { MMFR0_PARANGE.width }>() as usize)
@@ -161,6 +176,9 @@ pub fn parse_mmfr0(value: u64) -> MemoryFeatures {
   }
 }
 
+/// Decode instruction support. The Advanced Encryption Standard (AES) field
+/// also advertises polynomial multiply (PMULL). The Secure Hash Algorithm
+/// (SHA) 2 field distinguishes SHA-256 from the extension adding SHA-512.
 pub fn parse_isar0_crypto(value: u64) -> [(&'static str, bool); 8] {
   let aes = value.get_field::<{ ISAR0_AES.offset }, { ISAR0_AES.width }>();
   let sha2 = value.get_field::<{ ISAR0_SHA2.offset }, { ISAR0_SHA2.width }>();

@@ -1,3 +1,11 @@
+//! Query board identity and sensor readings independently so a missing firmware tag only
+//! affects its own result.
+//!
+//! References
+//! - [Board identity and memory](https://github.com/raspberrypi/firmware/wiki/Mailbox-property-interface#hardware)
+//! - [Clock rate tags](https://github.com/raspberrypi/firmware/wiki/Mailbox-property-interface#clocks)
+//! - [Voltage and temperature](https://github.com/raspberrypi/firmware/wiki/Mailbox-property-interface#voltage)
+
 use sentinel_bitops::{BitField, BitOps};
 
 use super::{
@@ -27,6 +35,7 @@ const GET_BOARD_MODEL: u32 = 0x0001_0001;
 const GET_BOARD_REVISION: u32 = 0x0001_0002;
 const GET_BOARD_SERIAL: u32 = 0x0001_0004;
 const GET_ARM_MEMORY: u32 = 0x0001_0005;
+// VC is VideoCore, the graphics processor sharing system memory with Arm.
 const GET_VC_MEMORY: u32 = 0x0001_0006;
 
 const GET_CLOCK_RATE: u32 = 0x0003_0002;
@@ -37,6 +46,7 @@ const GET_MIN_CLOCK_RATE: u32 = 0x0003_0007;
 const GET_THROTTLED: u32 = 0x0003_0046;
 const GET_CLOCK_RATE_MEASURED: u32 = 0x0003_0047;
 const ARM_CLOCK_ID: u32 = 3;
+// Sensor zero measures the system on chip (SoC).
 const SOC_TEMPERATURE_ID: u32 = 0;
 
 pub struct MemoryInfo {
@@ -75,6 +85,7 @@ fn memory_region(clock: &Clock, tag: u32) -> Result<MemoryInfo, Error> {
 pub struct ThrottleStatus(pub u32);
 
 impl ThrottleStatus {
+  /// Each tuple gives the condition, its current state and whether it has occurred since boot.
   pub fn flags(&self) -> [(&'static str, bool, bool); 4] {
     [
       (0, "Undervoltage"),

@@ -1,3 +1,8 @@
+//! Select the kernel image and serial device, then optionally keep the console open.
+//!
+//! References
+//! - [Deployment options](../../../README.md#build-deploy-and-open-the-console)
+
 mod image;
 mod protocol;
 mod serial;

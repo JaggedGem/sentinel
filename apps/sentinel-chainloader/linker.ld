@@ -1,3 +1,12 @@
+/*
+ * Link at the relocation destination. The copied image ends before zero-initialized
+ * storage.
+ *
+ * References
+ * - [Generated linker symbols](build.rs#L16)
+ * - [GNU ld output sections](https://sourceware.org/binutils/docs/ld/SECTIONS.html)
+ */
+
 INCLUDE constants.ld
 
 ENTRY(_start)

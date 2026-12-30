@@ -1,3 +1,9 @@
+# Run firmware on the emulated Arm board and build the deployment tool for the host.
+#
+# References
+# - [QEMU virt supported devices](https://www.qemu.org/docs/master/system/arm/virt.html#supported-devices)
+# - [Workspace commands](../README.md#build-and-run)
+
 [build]
 target = "aarch64-unknown-none-softfloat"
 

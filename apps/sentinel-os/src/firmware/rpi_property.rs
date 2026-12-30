@@ -1,3 +1,10 @@
+//! Channel 8 carries Arm requests to VideoCore (VC). Each request uses one tag. Buffer
+//! lengths on the wire count bytes while the payload arrays count 32-bit words.
+//!
+//! References
+//! - [Property message layout](https://github.com/raspberrypi/firmware/wiki/Mailbox-property-interface#:~:text=Buffer%20contents)
+//! - [Tag request and response fields](https://github.com/raspberrypi/firmware/wiki/Mailbox-property-interface#:~:text=Tag%20format)
+
 use sentinel_bitops::{BitField, BitOps};
 
 use crate::{

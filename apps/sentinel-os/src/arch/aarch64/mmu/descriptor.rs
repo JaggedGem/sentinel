@@ -1,3 +1,9 @@
+//! Encode stage 1 translation entries for 4 KiB pages and 2 MiB blocks. The lookup level
+//! determines whether a valid entry points to another table or maps memory.
+//!
+//! References
+//! - [Arm memory management, descriptor formats](https://developer.arm.com/-/media/Arm%20Developer%20Community/PDF/Learn%20the%20Architecture/LearnTheArchitecture-MemoryManagement-101811_0100_00_en.pdf#page=17)
+
 use sentinel_bitops::{BitField, BitOps, bit_mask, field_mask};
 
 use sentinel_layout::PAGE_SIZE;
@@ -16,10 +22,15 @@ const PAGE_DESCRIPTOR_TYPE: u64 = 0b11;
 
 const L2_BLOCK_SIZE: usize = bit_mask!(usize, 21);
 
+// Physical address (PA) masks describe the hardware format. Constructors
+// separately enforce the smaller physical address space selected by the kernel.
 const TABLE_PA_MASK: u64 = field_mask!(u64, 12, 36);
 const BLOCK_PA_MASK: u64 = field_mask!(u64, 21, 27);
 const PAGE_PA_MASK: u64 = field_mask!(u64, 12, 36);
 
+// AttrIndx selects an entry in the memory attribute indirection register
+// (MAIR). Its slots must agree with the device and normal indices below.
+// AP controls access permissions, SH shareability and AF the access flag.
 const MEMORY_TYPE_FIELD: BitField = BitField::new(2, 3);
 const DEVICE_MEMORY_TYPE: u64 = 0b000;
 const NORMAL_MEMORY_TYPE: u64 = 0b001;
@@ -34,7 +45,7 @@ const DEFAULT_MEMORY_SH: u64 = 0b11;
 const MEMORY_AF_INDEX: u32 = 10;
 
 const MEMORY_XN_FIELD: BitField = BitField::new(53, 2);
-// sets both unpriviliged and priviliged at the same time
+// Set both privileged and unprivileged execute-never (XN) bits.
 const MEMORY_EXECUTE_NEVER: u64 = 0b11;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -81,6 +92,7 @@ pub struct MappingAttributes {
 }
 
 impl MappingAttributes {
+  /// Only read-only normal memory may be mapped executable.
   pub const fn new(
     memory_type: MemoryType,
     access_permission: AccessPermission,
@@ -188,6 +200,7 @@ impl Descriptor {
     self.0
   }
 
+  /// Test the validity bit alone. Use kind to check the encoding at a given level.
   pub fn is_valid(self) -> bool {
     self.0.get_bit::<DESCRIPTOR_VALIDITY_INDEX>()
   }

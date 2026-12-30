@@ -1,7 +1,16 @@
+//! Use the physical architectural timer. CNTFRQ reports ticks per second, CNTPCT reads the
+//! counter and CNTP_CVAL holds an absolute comparison value.
+//!
+//! References
+//! - [Arm Generic Timer §3.2, physical timer register names](https://developer.arm.com/-/media/Arm%20Developer%20Community/PDF/Learn%20the%20Architecture/Generic%20Timer.pdf#page=8)
+//! - [Arm Generic Timer §3.3, comparator and control bits](https://developer.arm.com/-/media/Arm%20Developer%20Community/PDF/Learn%20the%20Architecture/Generic%20Timer.pdf#page=9)
+
 use sentinel_bitops::BitOps;
 
 use core::arch::asm;
 
+// CNTP_CTL controls the physical timer. IMASK suppresses interrupt
+// delivery while ISTATUS reports whether the enabled timer has expired.
 const ENABLE: u64 = sentinel_bitops::bit_mask!(u64, 0);
 const IMASK_INDEX: u32 = 1;
 const IMASK: u64 = sentinel_bitops::bit_mask!(u64, IMASK_INDEX);

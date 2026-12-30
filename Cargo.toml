@@ -1,3 +1,8 @@
+# The default build covers the two firmware binaries. The deployment tool runs on Linux.
+#
+# References
+# - [Build and run](README.md#build-and-run)
+
 [workspace]
 resolver = "3"
 members = ["apps/sentinel-chainloader", "apps/sentinel-os", "crates/sentinel-bitops", "crates/sentinel-layout", "tools/sentinel-deploy"]

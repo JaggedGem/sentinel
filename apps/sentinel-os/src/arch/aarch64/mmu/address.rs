@@ -1,3 +1,11 @@
+//! Split a virtual address for a 4 KiB translation granule. A table holds 512 eight-byte
+//! entries, so each full level consumes nine bits. Only two bits remain for level 1 with a
+//! 32-bit address.
+//!
+//! References
+//! - [Arm Memory management §7.1, 4 KiB table indices and starting level](https://developer.arm.com/-/media/Arm%20Developer%20Community/PDF/Learn%20the%20Architecture/LearnTheArchitecture-MemoryManagement-101811_0100_00_en.pdf#page=19)
+//! - [Kernel address widths](mod.rs#L11)
+
 use sentinel_bitops::BitOps;
 
 use crate::{

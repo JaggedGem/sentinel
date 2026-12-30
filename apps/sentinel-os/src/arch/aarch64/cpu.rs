@@ -1,3 +1,12 @@
+//! Read the current exception level (EL) and control local processor state. The data synchronization
+//! barrier (DSB) completes prior accesses. WFI waits for an interrupt and WFE waits for an event.
+//!
+//! References
+//! - [Cortex-A53 §4.3.30, system control and data cache enable (SCTLR_EL1)](https://documentation-service.arm.com/static/5e907590c8052b1608761100#page=111)
+//! - [WFE - Wait For Event](https://support.arm.com/documentation/ddi0597/2026-09/Base-Instructions/WFE--Wait-For-Event-)
+//! - [DSB - Data Synchronization Barrier](https://support.arm.com/documentation/ddi0597/2026-09/Base-Instructions/DSB--Data-Synchronization-Barrier-)
+//! - [WFI - Wait For Interrupt](https://support.arm.com/documentation/ddi0597/2026-09/Base-Instructions/WFI--Wait-For-Interrupt-)
+
 use sentinel_bitops::{BitField, BitOps};
 
 use core::arch::asm;
@@ -59,6 +68,8 @@ pub fn wait_for_interrupt() {
   }
 }
 
+// MRS reads a system register. The register name is part of the instruction,
+// so each reader must supply it at assembly time.
 macro_rules! system_register_reader {
   ($name:ident, $register:literal) => {
     pub fn $name() -> u64 {

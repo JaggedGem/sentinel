@@ -1,3 +1,8 @@
+# Select one board for the kernel build.
+#
+# References
+# - [Build contract](../../README.md#build-and-run)
+
 [package]
 name = "sentinel-os"
 version.workspace = true

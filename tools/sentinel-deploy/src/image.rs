@@ -1,3 +1,9 @@
+//! Build or read a raw kernel image and check it against the loader capacity.
+//!
+//! References
+//! - [Image selection](../../../README.md#build-deploy-and-open-the-console)
+//! - [Receiver size check](../../../apps/sentinel-chainloader/src/loader.rs#L13)
+
 use std::{
   env,
   fs::{self, File},

@@ -1,3 +1,11 @@
+/*
+ * Place boot code first and export page-aligned boundaries for the kernel memory map.
+ *
+ * References
+ * - [Generated linker symbols](../build.rs#L27)
+ * - [GNU ld output sections](https://sourceware.org/binutils/docs/ld/SECTIONS.html)
+ */
+
 INCLUDE constants.ld
 
 ENTRY(_start)

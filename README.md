@@ -1,3 +1,9 @@
+<!--
+Build and deployment references
+- [Target selection](.cargo/config.toml#L8)
+- [Raspberry Pi image assembly](scripts/pi.fish#L23)
+-->
+
 # SentinelOS on Arch Linux
 
 Develop SentinelOS on Arch Linux. The kernel and chainloader target bare-metal AArch64, and the `sentinel-deploy` tool builds for the Linux host.

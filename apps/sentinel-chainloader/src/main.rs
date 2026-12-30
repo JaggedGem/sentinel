@@ -1,3 +1,9 @@
+//! Accept a length, acknowledge it, receive the kernel and transfer control.
+//!
+//! References
+//! - [Assembly entry](boot.s#L33)
+//! - [Host handshake](../../../tools/sentinel-deploy/src/protocol.rs#L30)
+
 #![no_std]
 #![no_main]
 
@@ -47,7 +53,7 @@ pub extern "C" fn kernel_main() -> ! {
 
 #[panic_handler]
 fn panic(info: &PanicInfo) -> ! {
-  println!("\nKERNEL PANIC: {}", info);
+  println!("\nCHAINLOADER PANIC: {}", info);
 
   loop {
     core::hint::spin_loop();

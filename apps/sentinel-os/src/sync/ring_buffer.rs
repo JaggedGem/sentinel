@@ -1,3 +1,10 @@
+//! A bounded first-in, first-out (FIFO) byte queue. Tracking length distinguishes full from
+//! empty when head and tail coincide.
+//!
+//! References
+//! - [Serial receive producer](../drivers/uart.rs#L215)
+//! - [Queue consumer](../drivers/uart.rs#L248)
+
 /// A fixed-capacity byte FIFO. Shared callers must serialize access.
 pub struct RingBuffer<const N: usize> {
   bytes: [u8; N],

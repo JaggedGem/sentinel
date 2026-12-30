@@ -1,3 +1,10 @@
+//! PL011 universal asynchronous receiver/transmitter (UART). TX sends bytes and RX receives
+//! them. Interrupts drain incoming bytes into a software queue.
+//!
+//! References
+//! - [BCM2835 §13, UART registers and interrupts](https://datasheets.raspberrypi.com/bcm2835/bcm2835-peripherals.pdf#page=175)
+//! - [Serial framing and wiring](../../../../README.md#connect-the-serial-adapter)
+
 use sentinel_bitops::{BitOps, bit_mask, field_mask};
 
 use core::{
@@ -7,12 +14,17 @@ use core::{
 
 use crate::platform::{self, UART_BASE, UART_CLOCK_HZ};
 
+// DR holds data and FR holds flags. IBRD and FBRD are the integer and
+// fractional baud divisors. LCR_H sets line format and CR enables the port.
+// IMSC masks interrupts and ICR clears them. TXFF means transmit FIFO full,
+// RXFE means receive FIFO empty. FIFO means first in, first out.
 const UARTDR: usize = UART_BASE;
 const UARTFR: usize = UART_BASE + 0x18;
 const UARTIBRD: usize = UART_BASE + 0x24;
 const UARTFBRD: usize = UART_BASE + 0x28;
 const UARTLCR_H: usize = UART_BASE + 0x2C;
 const UARTCR: usize = UART_BASE + 0x30;
+// IFLS selects FIFO interrupt thresholds. MIS reports masked interrupt status.
 const UARTIFLS: usize = UART_BASE + 0x34;
 const UARTIMSC: usize = UART_BASE + 0x38;
 const UARTICR: usize = UART_BASE + 0x44;
@@ -29,6 +41,8 @@ const CR_TX_RX_ENABLE: u32 = field_mask!(u32, 8, 2);
 
 const BAUD_RATE: u32 = 115_200;
 
+// The PL011 samples at 16 times the baud rate. Scale the divisor by 64
+// for its six fractional bits and round to the nearest 1/64 before splitting.
 const BAUD_DIVISOR: u32 = (UART_CLOCK_HZ * 4 + BAUD_RATE / 2) / BAUD_RATE;
 
 const INTEGER_DIVISOR: u32 = BAUD_DIVISOR / 64;
@@ -59,7 +73,7 @@ pub fn init() {
 
     write_volatile(UARTFBRD as *mut u32, FRACTIONAL_DIVISOR);
 
-    // 8N1, FIFO enabled.
+    // 8N1 means eight data bits, no parity and one stop bit. Enable the FIFO.
     write_volatile(
       UARTLCR_H as *mut u32,
       LCR_H_WORD_LENGTH_8 | LCR_H_FIFO_ENABLE,

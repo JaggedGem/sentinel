@@ -1,3 +1,10 @@
+//! Install the vector base address register (VBAR) and decode the exception syndrome
+//! register (ESR). EC is the exception class and ISS the instruction-specific syndrome.
+//!
+//! References
+//! - [Cortex-A53 §4.3.57, exception syndrome fields (ESR_EL1)](https://documentation-service.arm.com/static/5e907590c8052b1608761100#page=158)
+//! - [Saved registers and vector slots](vectors.s#L78)
+
 use sentinel_bitops::{BitField, BitOps};
 
 use core::arch::{asm, global_asm};
@@ -8,6 +15,9 @@ use crate::{
   println,
 };
 
+// DAIF masks debug, asynchronous error, interrupt request (IRQ) and fast
+// interrupt request (FIQ) exceptions. DAIFSet/Clr use a four-bit immediate,
+// so the I bit at register position 7 is bit 1 in the instruction.
 const DAIF_IRQ_MASK_INDEX: u32 = 7;
 const ESR_EXCEPTION_CLASS: BitField = BitField::new(26, 6);
 const ESR_ISS: BitField = BitField::new(0, 25);
@@ -157,6 +167,9 @@ fn fatal_exception(message: &str, ctx: &ExceptionContext) -> ! {
   halt()
 }
 
+/// Stack frame shared with the assembly entry code. ELR holds the exception
+/// return address, SPSR the saved program status and FAR the fault address
+/// when the syndrome indicates a valid address.
 #[derive(Debug)]
 #[repr(C, align(16))]
 pub struct ExceptionContext {

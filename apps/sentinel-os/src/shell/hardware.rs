@@ -1,3 +1,10 @@
+//! Format independent firmware readings so a failed sensor query can be reported alongside
+//! successful results.
+//!
+//! References
+//! - [Board and sensor checks](../../../../README.md#verify-hardware-information)
+//! - [Firmware readings](../platform/rpi3/hardware.rs#L118)
+
 use core::fmt::{self, Display};
 
 use crate::{

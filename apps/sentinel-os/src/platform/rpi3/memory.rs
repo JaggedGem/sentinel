@@ -1,3 +1,10 @@
+//! Use the Arm share of random-access memory (RAM) reported by firmware. The installed
+//! capacity also includes memory reserved for VideoCore.
+//!
+//! References
+//! - [Get ARM memory tag](https://github.com/raspberrypi/firmware/wiki/Mailbox-property-interface#get-arm-memory)
+//! - [Kernel section bounds](../../memory/layout.rs#L34)
+
 use core::fmt;
 
 use crate::{

@@ -1,3 +1,10 @@
+//! Wait for READY, send the little-endian length, wait for OK and send raw bytes. BOOTING
+//! acknowledges the handoff attempt.
+//!
+//! References
+//! - [Receiver state transitions](../../../apps/sentinel-chainloader/src/main.rs#L33)
+//! - [Receiver byte order](../../../apps/sentinel-chainloader/src/protocol.rs#L11)
+
 use std::{
   io,
   time::{Duration, Instant},

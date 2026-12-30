@@ -1,3 +1,9 @@
+//! Bring up the console, exceptions, timer and board before starting the command shell.
+//!
+//! References
+//! - [Assembly entry](arch/aarch64/boot.s#L36)
+//! - [Platform selection](platform/mod.rs#L8)
+
 #![no_std]
 #![no_main]
 

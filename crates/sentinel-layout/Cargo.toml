@@ -1,3 +1,8 @@
+# Share load addresses between firmware, linker scripts and the host.
+#
+# References
+# - [Build contract](constants.rs#L10)
+
 [package]
 name = "sentinel-layout"
 version.workspace = true
