@@ -20,6 +20,12 @@ const FR_TXFF: u32 = bit_mask!(u32, 5);
 const FR_RXFE: u32 = bit_mask!(u32, 4);
 const FR_BUSY: u32 = bit_mask!(u32, 3);
 
+const ICR_ALL: u32 = field_mask!(u32, 0, 11);
+const LCR_H_WORD_LENGTH_8: u32 = field_mask!(u32, 5, 2);
+const LCR_H_FIFO_ENABLE: u32 = bit_mask!(u32, 4);
+const CR_UART_ENABLE: u32 = bit_mask!(u32, 0);
+const CR_TX_RX_ENABLE: u32 = field_mask!(u32, 8, 2);
+
 const BAUD_RATE: u32 = 115_200;
 
 const BAUD_DIVISOR: u32 = (UART_CLOCK_HZ * 4 + BAUD_RATE / 2) / BAUD_RATE;
@@ -42,7 +48,7 @@ pub fn init() {
 
     // Disable and clear interrupts.
     write_volatile(UARTIMSC as *mut u32, 0);
-    write_volatile(UARTICR as *mut u32, field_mask!(u32, 0, 11));
+    write_volatile(UARTICR as *mut u32, ICR_ALL);
 
     // Configure baud rate.
     write_volatile(UARTIBRD as *mut u32, INTEGER_DIVISOR);
@@ -52,14 +58,11 @@ pub fn init() {
     // 8N1, FIFO enabled.
     write_volatile(
       UARTLCR_H as *mut u32,
-      field_mask!(u32, 5, 2) | bit_mask!(u32, 4),
+      LCR_H_WORD_LENGTH_8 | LCR_H_FIFO_ENABLE,
     );
 
     // Enable UART, TX and RX.
-    write_volatile(
-      UARTCR as *mut u32,
-      bit_mask!(u32, 0) | field_mask!(u32, 8, 2),
-    );
+    write_volatile(UARTCR as *mut u32, CR_UART_ENABLE | CR_TX_RX_ENABLE);
   }
 }
 

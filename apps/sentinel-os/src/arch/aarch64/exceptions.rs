@@ -1,4 +1,4 @@
-use sentinel_bitops::BitOps;
+use sentinel_bitops::{BitField, BitOps};
 
 use core::arch::{asm, global_asm};
 
@@ -7,6 +7,10 @@ use crate::{
   drivers::uart,
   println,
 };
+
+const DAIF_IRQ_MASK_INDEX: u32 = 7;
+const ESR_EXCEPTION_CLASS: BitField = BitField::new(26, 6);
+const ESR_ISS: BitField = BitField::new(0, 25);
 
 global_asm!(include_str!("vectors.s"), options(raw));
 
@@ -71,7 +75,7 @@ pub fn irq_is_masked() -> bool {
     asm!("mrs {daif}, daif", daif = out(reg) daif, options(nostack, preserves_flags));
   }
 
-  daif.get_bit::<7>()
+  daif.get_bit::<DAIF_IRQ_MASK_INDEX>()
 }
 
 #[inline]
@@ -218,7 +222,9 @@ impl ExceptionContext {
   }
 
   pub fn ec(&self) -> u8 {
-    self.esr.get_field::<26, 6>() as u8
+    self
+      .esr
+      .get_field::<{ ESR_EXCEPTION_CLASS.offset }, { ESR_EXCEPTION_CLASS.width }>() as u8
   }
 
   pub fn exception_class_name(&self) -> &'static str {
@@ -240,6 +246,8 @@ impl ExceptionContext {
   }
 
   pub fn iss(&self) -> u32 {
-    self.esr.get_field::<0, 25>() as u32
+    self
+      .esr
+      .get_field::<{ ESR_ISS.offset }, { ESR_ISS.width }>() as u32
   }
 }

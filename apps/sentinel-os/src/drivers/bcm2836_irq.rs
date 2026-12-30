@@ -1,8 +1,11 @@
-use sentinel_bitops::{BitOps, bit_mask};
+use sentinel_bitops::{BitField, BitOps, bit_mask};
 
 use core::ptr::{read_volatile, write_volatile};
 
 use crate::arch::aarch64::cpu::data_sync_barrier;
+
+const LOCAL_TIMER_ENABLE_AND_IRQ: BitField = BitField::new(28, 2);
+const GPU_IRQ_TARGET_CORE: BitField = BitField::new(0, 2);
 
 const LOCAL_BASE: usize = 0x40000000;
 const CORE0_TIMER_CONTROL: usize = LOCAL_BASE + 0x40;
@@ -38,7 +41,8 @@ pub fn init() {
     write_volatile(AXI_OUTSTANDING_CONTROL as *mut u32, 0x00);
 
     let mut control = read_volatile(LOCAL_TIMER_CONTROL as *const u32);
-    control.clear_field::<28, 2>();
+    control
+      .clear_field::<{ LOCAL_TIMER_ENABLE_AND_IRQ.offset }, { LOCAL_TIMER_ENABLE_AND_IRQ.width }>();
     write_volatile(LOCAL_TIMER_CONTROL as *mut u32, control);
   }
 
@@ -67,7 +71,7 @@ pub fn enable_physical_timer_irq() {
 pub fn route_gpu_irq_to_core0() {
   unsafe {
     let mut routing = read_volatile(GPU_IRQ_ROUTING as *const u32);
-    routing.clear_field::<0, 2>();
+    routing.clear_field::<{ GPU_IRQ_TARGET_CORE.offset }, { GPU_IRQ_TARGET_CORE.width }>();
     write_volatile(GPU_IRQ_ROUTING as *mut u32, routing);
   }
 

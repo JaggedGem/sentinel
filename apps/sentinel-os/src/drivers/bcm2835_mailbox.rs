@@ -12,6 +12,9 @@ use crate::{
   time::Clock,
 };
 
+const STATUS_FULL_INDEX: u32 = 31;
+const STATUS_EMPTY_INDEX: u32 = 30;
+
 const MAIL0_READ: usize = 0x00;
 const MAIL0_STATUS: usize = 0x18;
 const MAIL1_WRITE: usize = 0x20;
@@ -105,7 +108,7 @@ impl Mailbox {
       if timer::counter().wrapping_sub(start) >= ticks {
         return Err(Error::WriteTimeout);
       }
-      if !self.read(MAIL1_STATUS).get_bit::<31>() {
+      if !self.read(MAIL1_STATUS).get_bit::<STATUS_FULL_INDEX>() {
         break;
       }
       spin_loop();
@@ -140,7 +143,9 @@ impl Mailbox {
   fn wait_for_reply(&self, message: u32, start: u64, ticks: u64) -> Option<()> {
     // The kernel owns this FIFO. Ignore messages for other channels or buffers.
     while timer::counter().wrapping_sub(start) < ticks {
-      if !self.read(MAIL0_STATUS).get_bit::<30>() && self.read(MAIL0_READ) == message {
+      if !self.read(MAIL0_STATUS).get_bit::<STATUS_EMPTY_INDEX>()
+        && self.read(MAIL0_READ) == message
+      {
         return Some(());
       }
       spin_loop();

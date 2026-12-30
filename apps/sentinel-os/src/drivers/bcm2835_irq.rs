@@ -4,6 +4,8 @@ use core::ptr::{read_volatile, write_volatile};
 
 use crate::arch::aarch64::cpu::data_sync_barrier;
 
+pub(crate) const BANK_2_FIRST_IRQ: u32 = u32::BITS;
+
 const IRQ_BASE: usize = 0x3F00_B000;
 
 const IRQ_BASIC_PENDING: usize = IRQ_BASE + 0x200; // Basic interrupt status
@@ -38,7 +40,7 @@ pub fn init() {
 fn peripheral_irq_bit(id: u32, bank_1: usize, bank_2: usize) -> (usize, u32) {
   match id {
     0..=31 => (bank_1, u32::bit_mask_at(id)),
-    32..=63 => (bank_2, u32::bit_mask_at(id - 32)),
+    BANK_2_FIRST_IRQ..=63 => (bank_2, u32::bit_mask_at(id - BANK_2_FIRST_IRQ)),
     _ => panic!("Invalid peripheral interrupt id ({}) provided", id),
   }
 }

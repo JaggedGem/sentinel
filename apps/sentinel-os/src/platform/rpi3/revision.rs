@@ -1,4 +1,12 @@
-use sentinel_bitops::BitOps;
+use sentinel_bitops::{BitField, BitOps};
+
+const NEW_STYLE_INDEX: u32 = 23;
+const MODEL: BitField = BitField::new(4, 8);
+const PROCESSOR: BitField = BitField::new(12, 4);
+const MANUFACTURER: BitField = BitField::new(16, 4);
+const MEMORY: BitField = BitField::new(20, 3);
+const PCB: BitField = BitField::new(0, 4);
+const OLD_STYLE_CODE: BitField = BitField::new(0, 24);
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum BoardRevision {
@@ -98,35 +106,36 @@ pub fn manufacturer_name(code: u8) -> Option<&'static str> {
 }
 
 pub fn decode_revision(raw: u32) -> BoardRevision {
-  if raw.get_bit::<23>() {
+  if raw.get_bit::<NEW_STYLE_INDEX>() {
     return BoardRevision::New(NewRevision {
-      model: raw.get_field::<4, 8>() as u8,
-      processor: raw.get_field::<12, 4>() as u8,
-      manufacturer: raw.get_field::<16, 4>() as u8,
-      memory: raw.get_field::<20, 3>() as u8,
-      pcb: raw.get_field::<0, 4>() as u8,
+      model: raw.get_field::<{ MODEL.offset }, { MODEL.width }>() as u8,
+      processor: raw.get_field::<{ PROCESSOR.offset }, { PROCESSOR.width }>() as u8,
+      manufacturer: raw.get_field::<{ MANUFACTURER.offset }, { MANUFACTURER.width }>() as u8,
+      memory: raw.get_field::<{ MEMORY.offset }, { MEMORY.width }>() as u8,
+      pcb: raw.get_field::<{ PCB.offset }, { PCB.width }>() as u8,
     });
   }
 
   // Older boards use a lookup table. High flag bits do not identify the board.
-  let (model, manufacturer, ram_mib, pcb) = match raw.get_field::<0, 24>() {
-    0x0002 | 0x0003 => (0x01, EGOMAN, Some(256), "1.0"),
-    0x0004 => (0x01, SONY_UK, Some(256), "2.0"),
-    0x0005 => (0x01, QISDA, Some(256), "2.0"),
-    0x0006 => (0x01, EGOMAN, Some(256), "2.0"),
-    0x0007 => (0x00, EGOMAN, Some(256), "2.0"),
-    0x0008 => (0x00, SONY_UK, Some(256), "2.0"),
-    0x0009 => (0x00, QISDA, Some(256), "2.0"),
-    0x000d | 0x000f => (0x01, EGOMAN, Some(512), "2.0"),
-    0x000e => (0x01, SONY_UK, Some(512), "2.0"),
-    0x0010 => (0x03, SONY_UK, Some(512), "1.2"),
-    0x0011 => (0x06, SONY_UK, Some(512), "1.0"),
-    0x0012 => (0x02, SONY_UK, Some(256), "1.1"),
-    0x0013 => (0x03, EMBEST, Some(512), "1.2"),
-    0x0014 => (0x06, EMBEST, Some(512), "1.0"),
-    0x0015 => (0x02, EMBEST, None, "1.1"), // Shipped with either 256 or 512 MiB.
-    _ => return BoardRevision::UnknownLegacy,
-  };
+  let (model, manufacturer, ram_mib, pcb) =
+    match raw.get_field::<{ OLD_STYLE_CODE.offset }, { OLD_STYLE_CODE.width }>() {
+      0x0002 | 0x0003 => (0x01, EGOMAN, Some(256), "1.0"),
+      0x0004 => (0x01, SONY_UK, Some(256), "2.0"),
+      0x0005 => (0x01, QISDA, Some(256), "2.0"),
+      0x0006 => (0x01, EGOMAN, Some(256), "2.0"),
+      0x0007 => (0x00, EGOMAN, Some(256), "2.0"),
+      0x0008 => (0x00, SONY_UK, Some(256), "2.0"),
+      0x0009 => (0x00, QISDA, Some(256), "2.0"),
+      0x000d | 0x000f => (0x01, EGOMAN, Some(512), "2.0"),
+      0x000e => (0x01, SONY_UK, Some(512), "2.0"),
+      0x0010 => (0x03, SONY_UK, Some(512), "1.2"),
+      0x0011 => (0x06, SONY_UK, Some(512), "1.0"),
+      0x0012 => (0x02, SONY_UK, Some(256), "1.1"),
+      0x0013 => (0x03, EMBEST, Some(512), "1.2"),
+      0x0014 => (0x06, EMBEST, Some(512), "1.0"),
+      0x0015 => (0x02, EMBEST, None, "1.1"), // Shipped with either 256 or 512 MiB.
+      _ => return BoardRevision::UnknownLegacy,
+    };
   BoardRevision::Legacy(LegacyRevision {
     model,
     manufacturer,

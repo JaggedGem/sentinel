@@ -1,5 +1,3 @@
-#![allow(dead_code)]
-
 use sentinel_bitops::{BitField, BitOps, bit_mask, field_mask};
 
 use sentinel_layout::PAGE_SIZE;

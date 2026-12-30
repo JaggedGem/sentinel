@@ -1,6 +1,6 @@
 /* WRCFG stands for "watchdog reset configuration"  */
 
-use sentinel_bitops::{BitOps, bit_mask, field_mask};
+use sentinel_bitops::{BitField, BitOps, bit_mask, field_mask};
 
 use core::ptr::{read_volatile, write_volatile};
 
@@ -16,8 +16,9 @@ const PM_RSTS: usize = PM_BASE + 0x20;
 const PM_WDOG: usize = PM_BASE + 0x24;
 // mask to keep only the 20 least significant bits
 const PM_WDOG_TIME_MASK: u32 = field_mask!(u32, 0, 20);
-// mask to set bit 5 signifying a full reset on watchdog timeout
-const PM_RSTC_WRCFG_FULL_RESET: u32 = bit_mask!(u32, 5);
+const RSTC_WRCFG: BitField = BitField::new(4, 2);
+const WRCFG_FULL_RESET: u32 = 0b10;
+const PM_RSTC_WRCFG_FULL_RESET: u32 = WRCFG_FULL_RESET << RSTC_WRCFG.offset;
 // mask to set bit 1 and 8 -- used to stop the watchdog timeout
 const PM_RSTC_RESET: u32 = bit_mask!(u32, 1) | bit_mask!(u32, 8);
 // mask to set bits required to halt the rpi
@@ -86,7 +87,7 @@ impl Watchdog {
     // enable the watchdog
     unsafe {
       let mut control = read_volatile(PM_RSTC as *const u32);
-      control.set_field::<4, 2>(0b10);
+      control.set_field::<{ RSTC_WRCFG.offset }, { RSTC_WRCFG.width }>(WRCFG_FULL_RESET);
       control.set_mask(PM_PASSWORD);
       write_volatile(PM_RSTC as *mut u32, control);
     }

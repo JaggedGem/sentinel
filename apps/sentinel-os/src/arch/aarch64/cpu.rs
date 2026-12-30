@@ -1,6 +1,10 @@
-use sentinel_bitops::BitOps;
+use sentinel_bitops::{BitField, BitOps};
 
 use core::arch::asm;
+
+const CURRENT_EL: BitField = BitField::new(2, 2);
+#[cfg(feature = "rpi3")]
+const SCTLR_DATA_CACHE_INDEX: u32 = 2;
 
 pub fn current_el() -> u8 {
   let value: u64;
@@ -13,7 +17,7 @@ pub fn current_el() -> u8 {
     );
   }
 
-  value.get_field::<2, 2>() as u8
+  value.get_field::<{ CURRENT_EL.offset }, { CURRENT_EL.width }>() as u8
 }
 
 pub fn halt() -> ! {
@@ -81,7 +85,7 @@ system_register_reader!(read_isar0, "ID_AA64ISAR0_EL1");
 pub fn data_cache_enabled() -> bool {
   let value: u64;
   unsafe { asm!("mrs {0}, SCTLR_EL1", out(reg) value, options(nostack, preserves_flags)) };
-  value.get_bit::<2>()
+  value.get_bit::<SCTLR_DATA_CACHE_INDEX>()
 }
 
 /// # Safety

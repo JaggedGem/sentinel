@@ -1,4 +1,26 @@
-use sentinel_bitops::BitOps;
+use sentinel_bitops::{BitField, BitOps};
+
+const MIDR_IMPLEMENTER: BitField = BitField::new(24, 8);
+const MIDR_VARIANT: BitField = BitField::new(20, 4);
+const MIDR_ARCHITECTURE: BitField = BitField::new(16, 4);
+const MIDR_PART_NUMBER: BitField = BitField::new(4, 12);
+const MIDR_REVISION: BitField = BitField::new(0, 4);
+const MPIDR_AFF3: BitField = BitField::new(32, 8);
+const MPIDR_AFF2: BitField = BitField::new(16, 8);
+const MPIDR_AFF1: BitField = BitField::new(8, 8);
+const MPIDR_AFF0: BitField = BitField::new(0, 8);
+const PFR0_FP: BitField = BitField::new(16, 4);
+const PFR0_ADVSIMD: BitField = BitField::new(20, 4);
+pub(crate) const MMFR0_PARANGE: BitField = BitField::new(0, 4);
+const MMFR0_TGRAN4: BitField = BitField::new(28, 4);
+const MMFR0_TGRAN16: BitField = BitField::new(20, 4);
+const MMFR0_TGRAN64: BitField = BitField::new(24, 4);
+const ISAR0_AES: BitField = BitField::new(4, 4);
+const ISAR0_SHA2: BitField = BitField::new(12, 4);
+const ISAR0_SHA1: BitField = BitField::new(8, 4);
+const ISAR0_SHA3: BitField = BitField::new(32, 4);
+const ISAR0_SM3: BitField = BitField::new(36, 4);
+const ISAR0_SM4: BitField = BitField::new(40, 4);
 
 pub struct MIDRMeta {
   pub implementer: u64,
@@ -65,11 +87,11 @@ impl MIDRMeta {
 
 pub fn parse_midr(value: u64) -> MIDRMeta {
   MIDRMeta {
-    implementer: value.get_field::<24, 8>(),
-    variant: value.get_field::<20, 4>(),
-    architecture: value.get_field::<16, 4>(),
-    part_number: value.get_field::<4, 12>(),
-    revision: value.get_field::<0, 4>(),
+    implementer: value.get_field::<{ MIDR_IMPLEMENTER.offset }, { MIDR_IMPLEMENTER.width }>(),
+    variant: value.get_field::<{ MIDR_VARIANT.offset }, { MIDR_VARIANT.width }>(),
+    architecture: value.get_field::<{ MIDR_ARCHITECTURE.offset }, { MIDR_ARCHITECTURE.width }>(),
+    part_number: value.get_field::<{ MIDR_PART_NUMBER.offset }, { MIDR_PART_NUMBER.width }>(),
+    revision: value.get_field::<{ MIDR_REVISION.offset }, { MIDR_REVISION.width }>(),
   }
 }
 
@@ -77,10 +99,10 @@ pub fn parse_midr(value: u64) -> MIDRMeta {
 pub fn parse_mpidr(value: u64) -> [u8; 4] {
   // The byte between Aff3 and Aff2 contains flags, not another affinity level.
   [
-    value.get_field::<32, 8>() as u8,
-    value.get_field::<16, 8>() as u8,
-    value.get_field::<8, 8>() as u8,
-    value.get_field::<0, 8>() as u8,
+    value.get_field::<{ MPIDR_AFF3.offset }, { MPIDR_AFF3.width }>() as u8,
+    value.get_field::<{ MPIDR_AFF2.offset }, { MPIDR_AFF2.width }>() as u8,
+    value.get_field::<{ MPIDR_AFF1.offset }, { MPIDR_AFF1.width }>() as u8,
+    value.get_field::<{ MPIDR_AFF0.offset }, { MPIDR_AFF0.width }>() as u8,
   ]
 }
 
@@ -103,8 +125,8 @@ fn fp_support(field: u64) -> FpSupport {
 
 pub fn parse_pfr0(value: u64) -> (FpSupport, FpSupport) {
   (
-    fp_support(value.get_field::<16, 4>()),
-    fp_support(value.get_field::<20, 4>()),
+    fp_support(value.get_field::<{ PFR0_FP.offset }, { PFR0_FP.width }>()),
+    fp_support(value.get_field::<{ PFR0_ADVSIMD.offset }, { PFR0_ADVSIMD.width }>()),
   )
 }
 
@@ -115,20 +137,20 @@ pub struct MemoryFeatures {
 
 pub fn parse_mmfr0(value: u64) -> MemoryFeatures {
   let physical_address_bits = [32, 36, 40, 42, 44, 48, 52, 56]
-    .get(value.get_field::<0, 4>() as usize)
+    .get(value.get_field::<{ MMFR0_PARANGE.offset }, { MMFR0_PARANGE.width }>() as usize)
     .copied();
   // TGran16 encodes absence as zero. TGran4 and TGran64 use 0xf for absence.
-  let granule_4k = match value.get_field::<28, 4>() {
+  let granule_4k = match value.get_field::<{ MMFR0_TGRAN4.offset }, { MMFR0_TGRAN4.width }>() {
     0 | 1 => Some(true),
     0xf => Some(false),
     _ => None,
   };
-  let granule_16k = match value.get_field::<20, 4>() {
+  let granule_16k = match value.get_field::<{ MMFR0_TGRAN16.offset }, { MMFR0_TGRAN16.width }>() {
     0 => Some(false),
     1 | 2 => Some(true),
     _ => None,
   };
-  let granule_64k = match value.get_field::<24, 4>() {
+  let granule_64k = match value.get_field::<{ MMFR0_TGRAN64.offset }, { MMFR0_TGRAN64.width }>() {
     0 => Some(true),
     0xf => Some(false),
     _ => None,
@@ -140,17 +162,29 @@ pub fn parse_mmfr0(value: u64) -> MemoryFeatures {
 }
 
 pub fn parse_isar0_crypto(value: u64) -> [(&'static str, bool); 8] {
-  let aes = value.get_field::<4, 4>();
-  let sha2 = value.get_field::<12, 4>();
+  let aes = value.get_field::<{ ISAR0_AES.offset }, { ISAR0_AES.width }>();
+  let sha2 = value.get_field::<{ ISAR0_SHA2.offset }, { ISAR0_SHA2.width }>();
   [
     ("AES", matches!(aes, 1 | 2)),
     ("PMULL", aes == 2),
-    ("SHA-1", value.get_field::<8, 4>() == 1),
+    (
+      "SHA-1",
+      value.get_field::<{ ISAR0_SHA1.offset }, { ISAR0_SHA1.width }>() == 1,
+    ),
     ("SHA-256", matches!(sha2, 1 | 2)),
     ("SHA-512", sha2 == 2),
-    ("SHA-3", value.get_field::<32, 4>() == 1),
-    ("SM3", value.get_field::<36, 4>() == 1),
-    ("SM4", value.get_field::<40, 4>() == 1),
+    (
+      "SHA-3",
+      value.get_field::<{ ISAR0_SHA3.offset }, { ISAR0_SHA3.width }>() == 1,
+    ),
+    (
+      "SM3",
+      value.get_field::<{ ISAR0_SM3.offset }, { ISAR0_SM3.width }>() == 1,
+    ),
+    (
+      "SM4",
+      value.get_field::<{ ISAR0_SM4.offset }, { ISAR0_SM4.width }>() == 1,
+    ),
   ]
 }
 

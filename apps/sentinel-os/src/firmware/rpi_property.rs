@@ -1,9 +1,11 @@
-use sentinel_bitops::BitOps;
+use sentinel_bitops::{BitField, BitOps};
 
 use crate::{
   drivers::bcm2835_mailbox::{BUFFER_WORDS, Error as MailboxError, Mailbox},
   time::Clock,
 };
+
+const RESPONSE_LENGTH: BitField = BitField::new(0, 31);
 
 const CHANNEL: u32 = 8;
 const RESPONSE_BIT: u32 = sentinel_bitops::bit_mask!(u32, 31);
@@ -79,7 +81,8 @@ pub fn request<const N: usize>(
     return Err(Error::InvalidResponse);
   }
   let response = words[4];
-  let response_bytes = response.get_field::<0, 31>();
+  let response_bytes =
+    response.get_field::<{ RESPONSE_LENGTH.offset }, { RESPONSE_LENGTH.width }>();
   // Firmware can ignore unsupported tags. Some implementations also
   // acknowledge the tag with an empty result.
   if !response.has_any(RESPONSE_BIT) || (N > 0 && response_bytes == 0) {

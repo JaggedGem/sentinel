@@ -12,7 +12,10 @@ use crate::{
     cpu::{
       current_el, read_isar0, read_midr, read_mmfr0, read_mpidr, read_pfr0, trigger_breakpoint,
     },
-    cpuid::{FpSupport, parse_isar0_crypto, parse_midr, parse_mmfr0, parse_mpidr, parse_pfr0},
+    cpuid::{
+      FpSupport, MMFR0_PARANGE, parse_isar0_crypto, parse_midr, parse_mmfr0, parse_mpidr,
+      parse_pfr0,
+    },
   },
   console::read_line,
   platform::{self, watchdog},
@@ -290,7 +293,7 @@ impl<'a> Shell<'a> {
       Some(bits) => println!("Physical address width: {bits} bits"),
       None => println!(
         "Physical address width: unknown (PARange {:#x})",
-        mmfr0.get_field::<0, 4>()
+        mmfr0.get_field::<{ MMFR0_PARANGE.offset }, { MMFR0_PARANGE.width }>()
       ),
     }
     print!("Stage 1 translation granules:");
@@ -456,13 +459,17 @@ impl<'a> Shell<'a> {
     #[cfg(feature = "qemu-virt")]
     {
       use crate::drivers::psci;
+      use sentinel_bitops::BitField;
+
+      const VERSION_MAJOR: BitField = BitField::new(16, 16);
+      const VERSION_MINOR: BitField = BitField::new(0, 16);
 
       match psci::version() {
         Ok(version) => println!(
           "Power management: {} v{}.{}",
           platform::POWER_MANAGEMENT,
-          version.get_field::<16, 16>(),
-          version.get_field::<0, 16>()
+          version.get_field::<{ VERSION_MAJOR.offset }, { VERSION_MAJOR.width }>(),
+          version.get_field::<{ VERSION_MINOR.offset }, { VERSION_MINOR.width }>()
         ),
         Err(result) => println!(
           "Power management: {} (version unavailable, PSCI_VERSION returned {result})",

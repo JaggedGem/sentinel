@@ -1,6 +1,11 @@
-use sentinel_bitops::{BitOps, field_mask};
+use sentinel_bitops::{BitField, BitOps, field_mask};
 
 use core::ptr::{read_volatile, write_volatile};
+
+const GPFSEL1_GPIO14: BitField = BitField::new(12, 3);
+const GPFSEL1_GPIO15: BitField = BitField::new(15, 3);
+const GPIO_ALT0: u32 = 0b100;
+const UART_PULL_CLOCK_MASK: u32 = field_mask!(u32, 14, 2);
 
 pub const PERIPHERAL_BASE: usize = 0x3F00_0000;
 
@@ -34,8 +39,8 @@ pub fn init_uart_pins() {
     let mut selector = read_volatile(GPFSEL1 as *const u32);
 
     // Set GPIO 14 and 15 to alternate function 0.
-    selector.set_field::<12, 3>(0b100);
-    selector.set_field::<15, 3>(0b100);
+    selector.set_field::<{ GPFSEL1_GPIO14.offset }, { GPFSEL1_GPIO14.width }>(GPIO_ALT0);
+    selector.set_field::<{ GPFSEL1_GPIO15.offset }, { GPFSEL1_GPIO15.width }>(GPIO_ALT0);
 
     write_volatile(GPFSEL1 as *mut u32, selector);
 
@@ -43,7 +48,7 @@ pub fn init_uart_pins() {
     write_volatile(GPPUD as *mut u32, 0);
     delay_us(10);
 
-    write_volatile(GPPUDCLK0 as *mut u32, field_mask!(u32, 14, 2));
+    write_volatile(GPPUDCLK0 as *mut u32, UART_PULL_CLOCK_MASK);
 
     delay_us(10);
 

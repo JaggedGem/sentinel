@@ -3,7 +3,8 @@ use sentinel_bitops::BitOps;
 use core::arch::asm;
 
 const ENABLE: u64 = sentinel_bitops::bit_mask!(u64, 0);
-const IMASK: u64 = sentinel_bitops::bit_mask!(u64, 1);
+const IMASK_INDEX: u32 = 1;
+const IMASK: u64 = sentinel_bitops::bit_mask!(u64, IMASK_INDEX);
 const ISTATUS: u64 = sentinel_bitops::bit_mask!(u64, 2);
 
 #[inline]
@@ -79,7 +80,7 @@ fn write_control(value: u64) {
 pub fn enable(interrupt_enabled: bool) {
   let mut control = ENABLE;
 
-  control.write_bit::<1>(!interrupt_enabled);
+  control.write_bit::<IMASK_INDEX>(!interrupt_enabled);
 
   write_control(control);
 }

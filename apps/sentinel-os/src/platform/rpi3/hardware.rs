@@ -1,4 +1,4 @@
-use sentinel_bitops::BitOps;
+use sentinel_bitops::{BitField, BitOps};
 
 use super::{
   MAILBOX_BASE, PERIPHERAL_BASE, VIDEOCORE_RAM_ALIAS,
@@ -18,6 +18,9 @@ use crate::{
 // address in low RAM for the lifetime of the kernel.
 static MAILBOX: IrqMutex<Mailbox> =
   IrqMutex::new(unsafe { Mailbox::new(MAILBOX_BASE, VIDEOCORE_RAM_ALIAS, PERIPHERAL_BASE) });
+
+const SERIAL_HIGH_WORD: BitField = BitField::new(32, 32);
+const THROTTLE_HISTORY_OFFSET: u32 = 16;
 
 const GET_FIRMWARE_REVISION: u32 = 0x0000_0001;
 const GET_BOARD_MODEL: u32 = 0x0001_0001;
@@ -56,7 +59,7 @@ pub fn board_info(clock: &Clock) -> BoardInfo {
     revision: property_word(clock, GET_BOARD_REVISION, &[]).map(|raw| (raw, decode_revision(raw))),
     serial: property(clock, GET_BOARD_SERIAL, &[]).map(|[low, high]| {
       let mut serial = u64::from(low);
-      serial.set_field::<32, 32>(u64::from(high));
+      serial.set_field::<{ SERIAL_HIGH_WORD.offset }, { SERIAL_HIGH_WORD.width }>(u64::from(high));
       serial
     }),
     arm_memory: memory_region(clock, GET_ARM_MEMORY),
@@ -83,7 +86,9 @@ impl ThrottleStatus {
       (
         name,
         self.0.has_any(u32::bit_mask_at(bit)),
-        self.0.has_any(u32::bit_mask_at(bit + 16)),
+        self
+          .0
+          .has_any(u32::bit_mask_at(bit + THROTTLE_HISTORY_OFFSET)),
       )
     })
   }

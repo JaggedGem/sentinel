@@ -1,8 +1,11 @@
-use sentinel_bitops::BitOps;
+use sentinel_bitops::{BitField, BitOps};
 
 use core::ptr::{read_volatile, write_volatile};
 
 use crate::arch::aarch64::cpu::data_sync_barrier;
+
+const IAR_INTERRUPT_ID: BitField = BitField::new(0, 10);
+const TYPER_IT_LINES_NUMBER: BitField = BitField::new(0, 5);
 
 const GICD_BASE: usize = 0x0800_0000;
 const GICC_BASE: usize = 0x0801_0000;
@@ -25,6 +28,9 @@ const GICD_ISACTIVER: usize = 0x300;
 const GICD_ICACTIVER: usize = 0x380;
 const GICD_IPRIORITYR: usize = 0x400;
 const GICD_ITARGETSR: usize = 0x800;
+const ICFGR_FIELD_WIDTH: u32 = 2;
+const ICFGR_TRIGGER_INDEX: u32 = 1;
+const ICFGR_IRQS_PER_REGISTER: u32 = u32::BITS / ICFGR_FIELD_WIDTH;
 const GICD_ICFGR: usize = 0xC00;
 const GICD_CPENDSGIR: usize = 0xF10;
 
@@ -73,8 +79,8 @@ pub fn clear_pending(id: u32) {
 
 fn write_peripheral_bit(register: usize, id: u32) {
   assert!((PPI_BASE..SPECIAL_ID_BASE).contains(&id));
-  let offset = (id / 32) as usize * 4;
-  let bit = id % 32;
+  let offset = (id / u32::BITS) as usize * size_of::<u32>();
+  let bit = id % u32::BITS;
   write_dist(register + offset, u32::bit_mask_at(bit));
 }
 
@@ -95,8 +101,8 @@ pub fn target_cpu0(id: u32) {
 pub fn set_trigger(id: u32, edge_triggered: bool) {
   assert!((PPI_BASE..SPECIAL_ID_BASE).contains(&id));
 
-  let offset = (id / 16) as usize * 4;
-  let trigger_bit = (id % 16) * 2 + 1;
+  let offset = (id / ICFGR_IRQS_PER_REGISTER) as usize * size_of::<u32>();
+  let trigger_bit = (id % ICFGR_IRQS_PER_REGISTER) * ICFGR_FIELD_WIDTH + ICFGR_TRIGGER_INDEX;
 
   let register = GICD_ICFGR + offset;
 
@@ -123,7 +129,9 @@ pub struct InterruptDiagnostics {
 
 impl AcknowledgedInterrupt {
   pub fn id(&self) -> u32 {
-    self.raw.get_field::<0, 10>()
+    self
+      .raw
+      .get_field::<{ IAR_INTERRUPT_ID.offset }, { IAR_INTERRUPT_ID.width }>()
   }
 
   pub fn diagnostics(&self) -> InterruptDiagnostics {
@@ -164,7 +172,8 @@ pub fn init() {
   data_sync_barrier();
 
   let typer = read_dist(GICD_TYPER);
-  let register_count = typer.get_field::<0, 5>() + 1;
+  let register_count =
+    typer.get_field::<{ TYPER_IT_LINES_NUMBER.offset }, { TYPER_IT_LINES_NUMBER.width }>() + 1;
 
   // Disable peripheral sources and reset pending and active state.
   for i in 0..register_count {

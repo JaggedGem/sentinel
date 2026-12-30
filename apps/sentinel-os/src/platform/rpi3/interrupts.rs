@@ -11,7 +11,8 @@ const EXPECTED_LOCAL_IRQ_SOURCES: u32 =
   bcm2836_irq::CNTPNSIRQ_MASK | bcm2836_irq::GPU_IRQ_SOURCE_MASK;
 
 const UART_IRQ: u32 = 57;
-const UART_IRQ_MASK: u32 = sentinel_bitops::bit_mask!(u32, UART_IRQ - 32);
+const UART_IRQ_MASK: u32 =
+  sentinel_bitops::bit_mask!(u32, UART_IRQ - bcm2835_irq::BANK_2_FIRST_IRQ);
 const EXPECTED_BANK_1_IRQS: u32 = 0;
 const EXPECTED_BANK_2_IRQS: u32 = UART_IRQ_MASK;
 const EXPECTED_BASIC_IRQS: u32 = 0;
