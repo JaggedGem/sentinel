@@ -7,6 +7,7 @@
 
 pub mod address;
 pub mod descriptor;
+pub mod table;
 
 pub const VA_BITS: u32 = 32;
 pub const VA_SPACE_SIZE: u64 = 1u64 << VA_BITS;
