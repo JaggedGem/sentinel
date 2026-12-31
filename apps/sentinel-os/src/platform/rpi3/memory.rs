@@ -16,7 +16,7 @@ use crate::{
     map::{MemoryMap, MemoryMapBuilder, MemoryMapError, ReservationKind},
     region::{MemoryRegion, RangeError},
   },
-  platform::{PERIPHERAL_BASE, hardware},
+  platform::{hardware, mmio},
   time::Clock,
 };
 
@@ -61,7 +61,7 @@ pub fn ram_region(clock: &Clock) -> Result<MemoryRegion, MemoryError> {
   let base = PhysAddr::new(ram_meta.base as u64);
 
   let region = MemoryRegion::from_size(base, ram_meta.size_bytes as u64)?;
-  let peripheral_base = PhysAddr::new(PERIPHERAL_BASE as u64);
+  let peripheral_base = PhysAddr::new(mmio::PERIPHERAL_BASE as u64);
 
   if region.end() > peripheral_base {
     return Err(MemoryError::OutsideRamBounds);
@@ -80,4 +80,21 @@ pub fn memory_map(layout: &KernelLayout, clock: &Clock) -> Result<MemoryMap, Mem
   builder.reserve(layout.image(), ReservationKind::Kernel)?;
 
   Ok(builder.finalize())
+}
+
+/// Pages containing the registers accessed by the Pi drivers.
+pub fn mmio_regions() -> impl Iterator<Item = MemoryRegion> {
+  [
+    mmio::SYSTEM_TIMER_BASE,
+    mmio::IRQ_BASE, // The mailbox shares this page.
+    mmio::PM_BASE,
+    mmio::GPIO_BASE,
+    mmio::UART_BASE,
+    mmio::LOCAL_BASE,
+  ]
+  .into_iter()
+  .map(|base| {
+    MemoryRegion::from_size(PhysAddr::new(base as u64), memory::PAGE_SIZE as u64)
+      .expect("Invalid MMIO page")
+  })
 }

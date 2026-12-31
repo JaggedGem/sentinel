@@ -348,7 +348,7 @@ impl<'a> Shell<'a> {
     println!("Configured RAM base: {:#010x}", platform::RAM_BASE);
     println!(
       "Configured PL011 UART: {:#010x}, {} Hz",
-      platform::UART_BASE,
+      platform::mmio::UART_BASE,
       platform::UART_CLOCK_HZ
     );
     println!("Detected RAM capacity: unavailable (no device-tree reader)");

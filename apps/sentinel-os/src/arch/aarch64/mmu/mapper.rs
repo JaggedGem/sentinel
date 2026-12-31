@@ -19,7 +19,6 @@ use crate::{
 pub enum TranslationError {
   OutsideAddressSpace,
   UnmappedAddress,
-  UnalignedAddress,
   AddressOverflow,
 }
 

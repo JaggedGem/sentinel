@@ -9,7 +9,8 @@
 use sentinel_bitops::{BitField, BitOps};
 
 use super::{
-  MAILBOX_BASE, PERIPHERAL_BASE, VIDEOCORE_RAM_ALIAS,
+  VIDEOCORE_RAM_ALIAS,
+  mmio::{MAILBOX_BASE, PERIPHERAL_BASE},
   revision::{BoardRevision, decode_revision},
 };
 use crate::{

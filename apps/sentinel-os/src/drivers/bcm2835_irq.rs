@@ -6,13 +6,13 @@
 
 use sentinel_bitops::BitOps;
 
-use crate::mmio::{read_volatile, write_volatile};
-
-use crate::arch::aarch64::cpu::data_sync_barrier;
+use crate::{
+  arch::aarch64::cpu::data_sync_barrier,
+  mmio::{read_volatile, write_volatile},
+  platform::mmio::IRQ_BASE,
+};
 
 pub(crate) const BANK_2_FIRST_IRQ: u32 = u32::BITS;
-
-const IRQ_BASE: usize = 0x3F00_B000;
 
 const IRQ_BASIC_PENDING: usize = IRQ_BASE + 0x200; // Basic interrupt status
 const IRQ_PENDING_1: usize = IRQ_BASE + 0x204; // Pending interrupts 0–31

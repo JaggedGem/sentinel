@@ -288,3 +288,33 @@ fn unequal_block_offsets_fall_back_to_pages() {
     assert_eq!(m.translate(va(addr)), Ok(pa(addr as u64 + 4096)));
   }
 }
+
+#[test]
+fn validates_initial_mappings_across_blocks_and_pages() {
+  mapper!(m, 3);
+  let regions = [
+    MemoryRegion::from_size(pa(0), 0x200000).unwrap(),
+    MemoryRegion::from_size(pa(0x201000), 0x1000).unwrap(),
+  ];
+  for region in regions {
+    m.identity_map(region, data()).unwrap();
+  }
+  super::validate_initial_mappings(&m, regions);
+}
+
+#[test]
+#[should_panic(expected = "Invalid identity mapping")]
+fn rejects_missing_interior_page() {
+  mapper!(m, 3);
+  m.map_page(va(0), pa(0), data()).unwrap();
+  m.map_page(va(0x2000), pa(0x2000), data()).unwrap();
+  super::validate_initial_mappings(&m, [MemoryRegion::from_size(pa(0), 0x3000).unwrap()]);
+}
+
+#[test]
+#[should_panic(expected = "Invalid identity mapping")]
+fn rejects_non_identity_mapping() {
+  mapper!(m, 3);
+  m.map_page(va(0), pa(0x1000), data()).unwrap();
+  super::validate_initial_mappings(&m, [MemoryRegion::from_size(pa(0), 0x1000).unwrap()]);
+}

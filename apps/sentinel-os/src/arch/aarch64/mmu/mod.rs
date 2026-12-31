@@ -1,5 +1,3 @@
-#![allow(dead_code)]
-
 //! Memory management unit (MMU) translation geometry. Virtual addresses (VA) and physical
 //! addresses (PA) each use a 32-bit window in this kernel.
 //!
@@ -8,8 +6,24 @@
 //! - [Address bounds](address.rs#L31)
 
 use sentinel_bitops::bit_mask;
+use sentinel_layout::PAGE_SIZE;
 
-use crate::{arch::aarch64::mmu::pool::TranslationTablePool, sync::static_cell::StaticCell};
+use crate::{
+  arch::aarch64::mmu::{
+    descriptor::{AccessPermission, MappingAttributes, MemoryType},
+    mapper::TranslationMapper,
+    pool::TranslationTablePool,
+  },
+  memory::{
+    address::{MemoryAddress, PhysAddr, VirtAddr},
+    layout::KernelLayout,
+    map::MemoryMap,
+    region::MemoryRegion,
+  },
+  platform::memory::mmio_regions,
+  println,
+  sync::static_cell::StaticCell,
+};
 
 mod address;
 mod descriptor;
@@ -34,7 +48,10 @@ const _: () = assert!(TABLE_POOL_CAPACITY > 0);
 static TABLE_POOL: StaticCell<TranslationTablePool<TABLE_POOL_CAPACITY>> =
   StaticCell::new(TranslationTablePool::empty());
 
-/// Initializes the translation table pool by allocating the root table.
+/// Constructs the initial identity-mapped kernel address space.
+///
+/// Maps kernel sections, usable RAM and platform-specific MMIO
+/// with their appropriate access permissions and memory attributes.
 ///
 /// # Safety
 ///
@@ -44,20 +61,92 @@ static TABLE_POOL: StaticCell<TranslationTablePool<TABLE_POOL_CAPACITY>> =
 ///
 /// # Panics
 ///
-/// Panics if the MMU state has already been acquired
-/// or the root table allocation fails.
-pub unsafe fn init() {
+/// Panics if the MMU state has already been acquired,
+/// the root table allocation fails, or a region fails to map or validate.
+pub unsafe fn init(layout: &KernelLayout, memory_map: &MemoryMap) {
   let pool = unsafe {
     TABLE_POOL
       .take()
       .expect("The MMU init function should have sole ownership of the state")
   };
 
-  #[expect(
-    unused_variables,
-    reason = "Root table will be used to construct the translation hierarchy"
-  )]
   let root = pool
     .allocate()
     .expect("The pool must have space for the root table");
+
+  let root_phys = pool
+    .phys_addr(root)
+    .expect("Root table must have a physical address");
+
+  let mut mapper = TranslationMapper::new(pool, root);
+
+  let normal_rx = MappingAttributes::new(MemoryType::Normal, AccessPermission::ReadOnly, false)
+    .expect("Normal RX mapping attributes must be valid");
+  let normal_ro = MappingAttributes::new(MemoryType::Normal, AccessPermission::ReadOnly, true)
+    .expect("Normal RO mapping attributes must be valid");
+  let normal_rw = MappingAttributes::new(MemoryType::Normal, AccessPermission::ReadWrite, true)
+    .expect("Normal RW mapping attributes must be valid");
+  let device_rw = MappingAttributes::new(MemoryType::Device, AccessPermission::ReadWrite, true)
+    .expect("Device RW mapping attributes must be valid");
+
+  // map kernel reserved regions
+  let kernel_regions = [
+    (layout.text(), normal_rx),
+    (layout.rodata(), normal_ro),
+    (layout.writable(), normal_rw),
+  ];
+  for (region, attrs) in kernel_regions {
+    mapper.identity_map(region, attrs).unwrap_or_else(|err| {
+      panic!("Failed to map kernel reserved region {}: {:?}", region, err);
+    });
+  }
+
+  // map usable regions
+  for reg in memory_map.usable_regions() {
+    mapper.identity_map(reg, normal_rw).unwrap_or_else(|err| {
+      panic!("Failed to map usable region {}: {:?}", reg, err);
+    });
+  }
+  // map MMIO regions
+  for reg in mmio_regions() {
+    mapper.identity_map(reg, device_rw).unwrap_or_else(|err| {
+      panic!("Failed to map MMIO region {}: {:?}", reg, err);
+    });
+  }
+
+  #[cfg(debug_assertions)]
+  validate_initial_mappings(
+    &mapper,
+    kernel_regions
+      .into_iter()
+      .map(|(region, _)| region)
+      .chain(memory_map.usable_regions())
+      .chain(mmio_regions()),
+  );
+
+  println!("MMU translation tables constructed");
+  println!("Root table PA: {}", root_phys);
+  println!(
+    "Tables allocated: {}/{}\n\n",
+    pool.allocated_count(),
+    TABLE_POOL_CAPACITY
+  );
+}
+
+#[cfg(debug_assertions)]
+/// Verify that every mapped page translates to its own physical address.
+fn validate_initial_mappings<const N: usize>(
+  mapper: &TranslationMapper<'_, N>,
+  regions: impl IntoIterator<Item = MemoryRegion>,
+) {
+  for region in regions {
+    for addr in (region.start().addr()..region.end().addr()).step_by(PAGE_SIZE) {
+      let va = VirtAddr::new(addr as usize);
+      assert_eq!(
+        mapper.translate(va),
+        Ok(PhysAddr::new(addr)),
+        "Invalid identity mapping at {va} in region {region}"
+      );
+    }
+  }
 }

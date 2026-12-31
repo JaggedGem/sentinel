@@ -59,11 +59,18 @@ pub extern "C" fn kernel_main() -> ! {
   }
 
   let clock = Clock::new();
-
   timer::disable();
 
+  let mem_layout = KernelLayout::from_linker();
+  let mem_map = memory_map(
+    &mem_layout,
+    #[cfg(feature = "rpi3")]
+    &clock,
+  )
+  .expect("Failed to generate a valid memory map");
+
   unsafe {
-    mmu::init();
+    mmu::init(&mem_layout, &mem_map);
   }
 
   init_interrupts();
@@ -73,17 +80,9 @@ pub extern "C" fn kernel_main() -> ! {
 
   println!("SentinelOS");
   println!("Platform: {}", platform::NAME);
-  println!("UART: {:#010x}", platform::UART_BASE);
+  println!("UART: {:#010x}", platform::mmio::UART_BASE);
   println!("Kernel version: {}", env!("CARGO_PKG_VERSION"));
   println!("Timer frequency: {} Hz", clock.frequency());
-
-  let mem_layout = KernelLayout::from_linker();
-  let mem_map = memory_map(
-    &mem_layout,
-    #[cfg(feature = "rpi3")]
-    &clock,
-  )
-  .expect("Failed to generate a valid memory map");
 
   println!("\nMemory map:");
   println!("Total memory: {}", ByteSize(mem_map.total_size()));

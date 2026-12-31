@@ -10,7 +10,7 @@ use sentinel_bitops::{BitOps, bit_mask, field_mask};
 use crate::mmio::{read_volatile, write_volatile};
 use core::fmt;
 
-use crate::platform::{self, UART_BASE, UART_CLOCK_HZ};
+use crate::platform::{self, UART_CLOCK_HZ, mmio::UART_BASE};
 
 // DR holds data and FR holds flags. IBRD and FBRD are the integer and
 // fractional baud divisors. LCR_H sets line format and CR enables the port.

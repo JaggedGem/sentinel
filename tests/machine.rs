@@ -80,7 +80,7 @@ pub mod cpu {
 }
 
 pub mod mmio {
-  use crate::platform::UART_BASE;
+  use crate::platform::mmio::UART_BASE;
   use std::{
     cell::RefCell,
     collections::{HashMap, VecDeque},

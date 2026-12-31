@@ -37,10 +37,6 @@ impl TranslationAddress {
     Ok(Self(addr))
   }
 
-  pub fn addr(self) -> VirtAddr {
-    self.0
-  }
-
   pub fn l1_index(self) -> usize {
     self
       .0

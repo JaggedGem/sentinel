@@ -7,9 +7,10 @@
 
 use sentinel_bitops::{BitField, BitOps, bit_mask, field_mask};
 
-use crate::mmio::{read_volatile, write_volatile};
-
-const PM_BASE: usize = 0x3F10_0000;
+use crate::{
+  mmio::{read_volatile, write_volatile},
+  platform::mmio::PM_BASE,
+};
 
 const PM_PASSWORD: u32 = 0x5a000000;
 

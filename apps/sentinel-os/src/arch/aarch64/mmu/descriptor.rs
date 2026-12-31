@@ -200,10 +200,6 @@ impl Descriptor {
     Ok(Self(address))
   }
 
-  pub fn raw(self) -> u64 {
-    self.0
-  }
-
   /// Test the validity bit alone. Use kind to check the encoding at a given level.
   pub fn is_valid(self) -> bool {
     self.0.get_bit::<DESCRIPTOR_VALIDITY_INDEX>()

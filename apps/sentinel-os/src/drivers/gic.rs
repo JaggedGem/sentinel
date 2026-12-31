@@ -10,15 +10,14 @@
 
 use sentinel_bitops::{BitField, BitOps};
 
-use crate::mmio::{read_volatile, write_volatile};
-
-use crate::arch::aarch64::cpu::data_sync_barrier;
+use crate::{
+  arch::aarch64::cpu::data_sync_barrier,
+  mmio::{read_volatile, write_volatile},
+  platform::mmio::{GICC_BASE, GICD_BASE},
+};
 
 const IAR_INTERRUPT_ID: BitField = BitField::new(0, 10);
 const TYPER_IT_LINES_NUMBER: BitField = BitField::new(0, 5);
-
-const GICD_BASE: usize = 0x0800_0000;
-const GICC_BASE: usize = 0x0801_0000;
 
 pub const PHYSICAL_TIMER_IRQ: u32 = 30; // PPI 14
 pub const UART_IRQ: u32 = 33; // SPI 1

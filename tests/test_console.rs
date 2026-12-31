@@ -2,7 +2,7 @@ use crate::{
   kernel::console,
   loader,
   machine::mmio::*,
-  platform::UART_BASE,
+  platform::mmio::UART_BASE,
   protocol,
   shell::{args::Args, error::CommandError::*},
   uart,

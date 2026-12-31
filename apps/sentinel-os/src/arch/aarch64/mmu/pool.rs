@@ -79,4 +79,8 @@ impl<const N: usize> TranslationTablePool<N> {
 
     Some(TableHandle(index))
   }
+
+  pub const fn allocated_count(&self) -> usize {
+    self.next_free
+  }
 }

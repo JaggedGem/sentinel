@@ -5,21 +5,23 @@
 //! - [BCM2835 §6, pin functions and pull control](https://datasheets.raspberrypi.com/bcm2835/bcm2835-peripherals.pdf#page=89)
 //! - [BCM2835 §12, system timer](https://datasheets.raspberrypi.com/bcm2835/bcm2835-peripherals.pdf#page=172)
 
+// The chainloader only uses the UART, GPIO and system timer.
+#[allow(dead_code)]
+#[path = "../../sentinel-os/src/platform/rpi3/mmio.rs"]
+pub mod mmio;
+
 use sentinel_bitops::{BitField, BitOps, field_mask};
 
 use core::ptr::{read_volatile, write_volatile};
+
+use self::mmio::{GPIO_BASE, SYSTEM_TIMER_BASE};
 
 const GPFSEL1_GPIO14: BitField = BitField::new(12, 3);
 const GPFSEL1_GPIO15: BitField = BitField::new(15, 3);
 const GPIO_ALT0: u32 = 0b100;
 const UART_PULL_CLOCK_MASK: u32 = field_mask!(u32, 14, 2);
 
-pub const PERIPHERAL_BASE: usize = 0x3F00_0000;
-
-pub const UART_BASE: usize = PERIPHERAL_BASE + 0x0020_1000;
 pub const UART_CLOCK_HZ: u32 = 48_000_000;
-
-pub const GPIO_BASE: usize = PERIPHERAL_BASE + 0x0020_0000;
 
 // GPFSEL1 selects pin functions. GPPUD chooses the pull mode and
 // GPPUDCLK0 clocks that setting into the selected pins.
@@ -27,7 +29,7 @@ const GPFSEL1: usize = GPIO_BASE + 0x04;
 const GPPUD: usize = GPIO_BASE + 0x94;
 const GPPUDCLK0: usize = GPIO_BASE + 0x98;
 
-const SYSTEM_TIMER_CLO: usize = PERIPHERAL_BASE + 0x3004;
+const SYSTEM_TIMER_CLO: usize = SYSTEM_TIMER_BASE + 0x04;
 
 fn delay_us(us: u32) {
   let start = unsafe { read_volatile(SYSTEM_TIMER_CLO as *const u32) };

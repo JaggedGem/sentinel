@@ -7,14 +7,15 @@
 
 use sentinel_bitops::{BitField, BitOps, bit_mask};
 
-use crate::mmio::{read_volatile, write_volatile};
-
-use crate::arch::aarch64::cpu::data_sync_barrier;
+use crate::{
+  arch::aarch64::cpu::data_sync_barrier,
+  mmio::{read_volatile, write_volatile},
+  platform::mmio::LOCAL_BASE,
+};
 
 const LOCAL_TIMER_ENABLE_AND_IRQ: BitField = BitField::new(28, 2);
 const GPU_IRQ_TARGET_CORE: BitField = BitField::new(0, 2);
 
-const LOCAL_BASE: usize = 0x40000000;
 const CORE0_TIMER_CONTROL: usize = LOCAL_BASE + 0x40;
 const CORE0_IRQ_SOURCE: usize = LOCAL_BASE + 0x60;
 // CNTPNS is the non-secure physical timer. IRQ and FIQ select normal and

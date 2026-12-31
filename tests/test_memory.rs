@@ -211,3 +211,22 @@ fn usable_pages_match_independent_page_scan() {
     assert_eq!(actual, free, "mask {mask}");
   }
 }
+
+#[test]
+fn pi_mmio_pages_cover_each_device_once() {
+  use crate::platform::{memory::mmio_regions, mmio::MAILBOX_BASE};
+
+  let pages: Vec<_> = mmio_regions().collect();
+  assert_eq!(
+    pages,
+    [
+      region(0x3f00_3000, 0x3f00_4000),
+      region(0x3f00_b000, 0x3f00_c000),
+      region(0x3f10_0000, 0x3f10_1000),
+      region(0x3f20_0000, 0x3f20_1000),
+      region(0x3f20_1000, 0x3f20_2000),
+      region(0x4000_0000, 0x4000_1000),
+    ]
+  );
+  assert_eq!(MAILBOX_BASE, 0x3f00_b880);
+}

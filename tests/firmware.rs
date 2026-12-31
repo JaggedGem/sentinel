@@ -45,10 +45,15 @@ mod platform {
   pub mod pi_watchdog;
   pub mod revision;
   pub use crate::machine::watchdog;
-  pub const UART_BASE: usize = 0x3f20_1000;
+  #[path = "mmio.rs"]
+  mod pi_mmio;
+  #[path = "../qemu/mmio.rs"]
+  mod qemu_mmio;
+  pub mod mmio {
+    pub use super::pi_mmio::*;
+    pub use super::qemu_mmio::{GICC_BASE, GICD_BASE};
+  }
   pub const UART_CLOCK_HZ: u32 = 48_000_000;
-  pub const PERIPHERAL_BASE: usize = 0x3f00_0000;
-  const MAILBOX_BASE: usize = 0x3f00_b880;
   const VIDEOCORE_RAM_ALIAS: u32 = 0xc000_0000;
   pub fn init_uart_pins() {}
 }
