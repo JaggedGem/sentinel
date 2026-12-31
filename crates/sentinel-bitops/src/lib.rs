@@ -82,6 +82,19 @@ macro_rules! field_mask {
   };
 }
 
+/// Checks and positions a constant field value for use in a register word.
+#[macro_export]
+macro_rules! field_value {
+  ($t:ty, $offset:expr, $width:expr, $value:expr) => {
+    const {
+      let (value_mask, _) = $crate::field_masks!($t, $offset, $width);
+      let value: $t = $value;
+      assert!(value <= value_mask, "value exceeds bitfield width");
+      value << $offset
+    }
+  };
+}
+
 macro_rules! impl_bit_ops {
   ($t:ty) => {
     impl BitOps for $t {

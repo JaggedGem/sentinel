@@ -26,12 +26,17 @@ pub(crate) const MMFR0_PARANGE: BitField = BitField::new(0, 4);
 const MMFR0_TGRAN4: BitField = BitField::new(28, 4);
 const MMFR0_TGRAN16: BitField = BitField::new(20, 4);
 const MMFR0_TGRAN64: BitField = BitField::new(24, 4);
+const MMFR0_ASID_BITS: BitField = BitField::new(4, 4);
 const ISAR0_AES: BitField = BitField::new(4, 4);
 const ISAR0_SHA2: BitField = BitField::new(12, 4);
 const ISAR0_SHA1: BitField = BitField::new(8, 4);
 const ISAR0_SHA3: BitField = BitField::new(32, 4);
 const ISAR0_SM3: BitField = BitField::new(36, 4);
 const ISAR0_SM4: BitField = BitField::new(40, 4);
+
+const SCTLR_MMU: u32 = 0;
+const SCTLR_DATA_CACHE: u32 = 2;
+const SCTLR_INSTRUCTION_CACHE: u32 = 12;
 
 pub struct MIDRMeta {
   pub implementer: u64,
@@ -146,6 +151,7 @@ pub fn parse_pfr0(value: u64) -> (FpSupport, FpSupport) {
 pub struct MemoryFeatures {
   pub physical_address_bits: Option<u8>,
   pub stage1_granules: [(u8, Option<bool>); 3],
+  pub asid_bits: Option<u8>,
 }
 
 /// Decode the physical address range (PARange) and translation granules
@@ -170,9 +176,15 @@ pub fn parse_mmfr0(value: u64) -> MemoryFeatures {
     0xf => Some(false),
     _ => None,
   };
+  let asid_bits = match value.get_field::<{ MMFR0_ASID_BITS.offset }, { MMFR0_ASID_BITS.width }>() {
+    0 => Some(8),
+    2 => Some(16),
+    _ => None,
+  };
   MemoryFeatures {
     physical_address_bits,
     stage1_granules: [(4, granule_4k), (16, granule_16k), (64, granule_64k)],
+    asid_bits,
   }
 }
 
@@ -204,4 +216,18 @@ pub fn parse_isar0_crypto(value: u64) -> [(&'static str, bool); 8] {
       value.get_field::<{ ISAR0_SM4.offset }, { ISAR0_SM4.width }>() == 1,
     ),
   ]
+}
+
+pub struct SystemFeatures {
+  pub mmu: bool,
+  pub data_cache: bool,
+  pub instruction_cache: bool,
+}
+
+pub fn parse_sctlr(value: u64) -> SystemFeatures {
+  SystemFeatures {
+    mmu: value.get_bit::<SCTLR_MMU>(),
+    data_cache: value.get_bit::<SCTLR_DATA_CACHE>(),
+    instruction_cache: value.get_bit::<SCTLR_INSTRUCTION_CACHE>(),
+  }
 }

@@ -62,6 +62,13 @@ pub fn data_sync_barrier() {
 }
 
 #[inline]
+pub fn instruction_sync_barrier() {
+  unsafe {
+    asm!("isb sy", options(nostack, preserves_flags));
+  }
+}
+
+#[inline]
 pub fn wait_for_interrupt() {
   unsafe {
     asm!("dsb sy", "wfi", options(nostack, preserves_flags));
@@ -91,6 +98,32 @@ system_register_reader!(read_mpidr, "MPIDR_EL1");
 system_register_reader!(read_pfr0, "ID_AA64PFR0_EL1");
 system_register_reader!(read_mmfr0, "ID_AA64MMFR0_EL1");
 system_register_reader!(read_isar0, "ID_AA64ISAR0_EL1");
+system_register_reader!(read_sctlr, "SCTLR_EL1");
+system_register_reader!(read_mair, "MAIR_EL1");
+system_register_reader!(read_tcr, "TCR_EL1");
+system_register_reader!(read_ttbr0, "TTBR0_EL1");
+system_register_reader!(read_ttbr1, "TTBR1_EL1");
+
+// MSR writes to a system register. The register name is part of the instruction,
+// so each writer must supply it at assembly time.
+macro_rules! system_register_writer {
+  ($name:ident, $register:literal) => {
+    pub fn $name(value: u64) {
+      unsafe {
+        asm!(
+          concat!("msr ", $register, ", {value}"),
+          value = in(reg) value,
+          options(nostack, preserves_flags),
+        );
+      }
+    }
+  };
+}
+
+system_register_writer!(write_mair, "MAIR_EL1");
+system_register_writer!(write_tcr, "TCR_EL1");
+system_register_writer!(write_ttbr0, "TTBR0_EL1");
+system_register_writer!(write_ttbr1, "TTBR1_EL1");
 
 #[cfg(feature = "rpi3")]
 pub fn data_cache_enabled() -> bool {

@@ -9,7 +9,7 @@ use sentinel_bitops::{BitField, BitOps, field_mask};
 use sentinel_layout::PAGE_SIZE;
 
 use crate::{
-  arch::aarch64::mmu::{L2_BLOCK_SIZE, PA_SPACE_SIZE},
+  arch::aarch64::mmu::{L2_BLOCK_SIZE, PA_SPACE_SIZE, attributes::MemoryType},
   memory::address::{MemoryAddress, PhysAddr},
 };
 
@@ -26,13 +26,10 @@ const TABLE_PA_MASK: u64 = field_mask!(u64, 12, 36);
 const BLOCK_PA_MASK: u64 = field_mask!(u64, 21, 27);
 const PAGE_PA_MASK: u64 = field_mask!(u64, 12, 36);
 
-// AttrIndx selects an entry in the memory attribute indirection register
-// (MAIR). Its slots must agree with the device and normal indices below.
-// AP controls access permissions, SH shareability and AF the access flag.
+// AttrIndx selects a byte in MAIR_EL1.
 const MEMORY_TYPE_FIELD: BitField = BitField::new(2, 3);
-const DEVICE_MEMORY_TYPE: u64 = 0b000;
-const NORMAL_MEMORY_TYPE: u64 = 0b001;
 
+// AP controls access permissions, SH shareability and AF the access flag.
 const MEMORY_AP_FIELD: BitField = BitField::new(6, 2);
 const READONLY_MEMORY_AP: u64 = 0b10;
 const READWRITE_MEMORY_AP: u64 = 0b00;
@@ -75,12 +72,6 @@ pub enum DescriptorKind {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum MemoryType {
-  Normal,
-  Device,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AccessPermission {
   ReadOnly,
   ReadWrite,
@@ -116,11 +107,9 @@ impl MappingAttributes {
   pub fn encode(&self) -> u64 {
     let mut mask = 0u64;
 
-    let memory_type = match self.memory_type {
-      MemoryType::Device => DEVICE_MEMORY_TYPE,
-      MemoryType::Normal => NORMAL_MEMORY_TYPE,
-    };
-    mask.set_field::<{ MEMORY_TYPE_FIELD.offset }, { MEMORY_TYPE_FIELD.width }>(memory_type);
+    mask.set_field::<{ MEMORY_TYPE_FIELD.offset }, { MEMORY_TYPE_FIELD.width }>(
+      self.memory_type as u64,
+    );
 
     let access_permission = match self.access_permission {
       AccessPermission::ReadOnly => READONLY_MEMORY_AP,

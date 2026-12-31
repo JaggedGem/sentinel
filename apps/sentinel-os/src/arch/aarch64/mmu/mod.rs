@@ -9,10 +9,17 @@ use sentinel_bitops::bit_mask;
 use sentinel_layout::PAGE_SIZE;
 
 use crate::{
-  arch::aarch64::mmu::{
-    descriptor::{AccessPermission, MappingAttributes, MemoryType},
-    mapper::TranslationMapper,
-    pool::TranslationTablePool,
+  arch::aarch64::{
+    cpu::instruction_sync_barrier,
+    mmu::{
+      attributes::MemoryType,
+      descriptor::{AccessPermission, MappingAttributes},
+      mapper::TranslationMapper,
+      pool::TranslationTablePool,
+      registers::{
+        check_configured_registers, check_support, config_mair, config_tcr, config_ttbr,
+      },
+    },
   },
   memory::{
     address::{MemoryAddress, PhysAddr, VirtAddr},
@@ -26,9 +33,11 @@ use crate::{
 };
 
 mod address;
+mod attributes;
 mod descriptor;
 mod mapper;
 mod pool;
+mod registers;
 mod table;
 #[cfg(test)]
 mod tests;
@@ -64,6 +73,10 @@ static TABLE_POOL: StaticCell<TranslationTablePool<TABLE_POOL_CAPACITY>> =
 /// Panics if the MMU state has already been acquired,
 /// the root table allocation fails, or a region fails to map or validate.
 pub unsafe fn init(layout: &KernelLayout, memory_map: &MemoryMap) {
+  check_support().unwrap_or_else(|err| {
+    panic!("This system is not supported: {:?}", err);
+  });
+
   let pool = unsafe {
     TABLE_POOL
       .take()
@@ -77,6 +90,16 @@ pub unsafe fn init(layout: &KernelLayout, memory_map: &MemoryMap) {
   let root_phys = pool
     .phys_addr(root)
     .expect("Root table must have a physical address");
+
+  config_mair();
+  config_tcr();
+  config_ttbr(root_phys);
+
+  instruction_sync_barrier();
+
+  if !check_configured_registers(root_phys) {
+    panic!("Register initialization failed");
+  }
 
   let mut mapper = TranslationMapper::new(pool, root);
 
