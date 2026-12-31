@@ -4,7 +4,7 @@
 //
 // References
 // - [Arm Exception model §6, vector offsets and stack selection](https://developer.arm.com/-/media/Arm%20Developer%20Community/PDF/Learn%20the%20Architecture/Exception%20model.pdf#page=16)
-// - [Rust stack frame](exceptions.rs#L175)
+// - [Rust stack frame](exceptions/context.rs#L11)
 
 .section .text.exceptions, "ax", %progbits
 

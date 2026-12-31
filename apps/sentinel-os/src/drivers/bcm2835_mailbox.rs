@@ -129,7 +129,7 @@ impl Mailbox {
       spin_loop();
     }
     self.pending = Some(message);
-    unsafe { write_volatile((self.base + MAIL1_WRITE) as *mut u32, message) };
+    unsafe { crate::mmio::write_volatile((self.base + MAIL1_WRITE) as *mut u32, message) };
 
     self
       .wait_for_reply(message, start, ticks)
@@ -152,7 +152,7 @@ impl Mailbox {
   }
 
   fn read(&self, offset: usize) -> u32 {
-    unsafe { read_volatile((self.base + offset) as *const u32) }
+    unsafe { crate::mmio::read_volatile((self.base + offset) as *const u32) }
   }
 
   fn wait_for_reply(&self, message: u32, start: u64, ticks: u64) -> Option<()> {

@@ -5,6 +5,9 @@
 //! - [Linux terminal modes](https://man7.org/linux/man-pages/man3/termios.3.html#DESCRIPTION)
 //! - [Polling and readiness](https://man7.org/linux/man-pages/man2/poll.2.html#DESCRIPTION)
 
+#[cfg(test)]
+mod tests;
+
 use std::{
   io::{self, IsTerminal, Read, Write},
   os::fd::AsRawFd,

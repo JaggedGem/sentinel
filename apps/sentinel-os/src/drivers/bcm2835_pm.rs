@@ -7,7 +7,7 @@
 
 use sentinel_bitops::{BitField, BitOps, bit_mask, field_mask};
 
-use core::ptr::{read_volatile, write_volatile};
+use crate::mmio::{read_volatile, write_volatile};
 
 const PM_BASE: usize = 0x3F10_0000;
 

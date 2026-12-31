@@ -10,7 +10,7 @@
 
 use sentinel_bitops::{BitField, BitOps};
 
-use core::ptr::{read_volatile, write_volatile};
+use crate::mmio::{read_volatile, write_volatile};
 
 use crate::arch::aarch64::cpu::data_sync_barrier;
 

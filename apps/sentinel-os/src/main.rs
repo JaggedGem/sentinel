@@ -8,6 +8,7 @@
 #![no_main]
 
 mod arch;
+mod byte_size;
 mod console;
 mod drivers;
 #[cfg(feature = "rpi3")]
@@ -18,9 +19,10 @@ mod shell;
 mod sync;
 mod time;
 
+use byte_size::ByteSize;
 use core::arch::global_asm;
-use core::fmt;
 use core::panic::PanicInfo;
+use core::ptr as mmio;
 use drivers::uart;
 
 use crate::platform::memory::memory_map;
@@ -94,26 +96,6 @@ pub extern "C" fn kernel_main() -> ! {
   let mut shell = Shell::new(&clock);
 
   shell.run();
-}
-
-struct ByteSize(u64);
-
-impl fmt::Display for ByteSize {
-  fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-    const UNITS: [&str; 7] = ["B", "KiB", "MiB", "GiB", "TiB", "PiB", "EiB"];
-
-    let unit_index = self.0.checked_ilog2().unwrap_or(0) / 10;
-    let unit = UNITS[unit_index as usize];
-    let divisor = 1_u64 << (unit_index * 10);
-    let whole = self.0 / divisor;
-    let hundredths = u128::from(self.0 % divisor) * 100 / u128::from(divisor);
-
-    if hundredths == 0 {
-      write!(f, "{whole} {unit}")
-    } else {
-      write!(f, "{whole}.{hundredths:02} {unit}")
-    }
-  }
 }
 
 #[panic_handler]

@@ -16,6 +16,8 @@ mod descriptor;
 mod mapper;
 mod pool;
 mod table;
+#[cfg(test)]
+mod tests;
 
 const L2_BLOCK_SIZE: usize = bit_mask!(usize, 21);
 

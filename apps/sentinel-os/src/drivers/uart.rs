@@ -7,10 +7,8 @@
 
 use sentinel_bitops::{BitOps, bit_mask, field_mask};
 
-use core::{
-  fmt,
-  ptr::{read_volatile, write_volatile},
-};
+use crate::mmio::{read_volatile, write_volatile};
+use core::fmt;
 
 use crate::platform::{self, UART_BASE, UART_CLOCK_HZ};
 

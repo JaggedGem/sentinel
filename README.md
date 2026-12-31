@@ -32,6 +32,7 @@ Run these commands from the repository root.
 | Command | What it does |
 | --- | --- |
 | `cargo build` | Build the kernel and chainloader for bare-metal AArch64. |
+| `cargo host-test` | Run the [Linux host tests](TESTING.md) with nextest. |
 | `cargo deploy-check` | Check the `sentinel-deploy` host tool. |
 | `cargo deploy-build` | Build the host tool. |
 | `cargo os-deploy` | Build and deploy SentinelOS over UART from an x86-64 Linux host. |
@@ -93,19 +94,7 @@ To assemble files for booting the kernel directly from the SD card, use `./scrip
 
 ## Verify hardware information
 
-Run the register and board-revision decoder tests on the host from the repository root.
-
-~~~sh
-mkdir -p target/hardware-tests
-rustc --edition 2024 --crate-name sentinel_bitops --crate-type rlib \
-  crates/sentinel-bitops/src/lib.rs --out-dir target/hardware-tests
-rustc --edition 2024 --test apps/sentinel-os/src/arch/aarch64/cpuid.rs \
-  --extern sentinel_bitops=target/hardware-tests/libsentinel_bitops.rlib -o target/hardware-tests/cpuid
-target/hardware-tests/cpuid
-rustc --edition 2024 --test apps/sentinel-os/src/platform/rpi3/revision.rs \
-  --extern sentinel_bitops=target/hardware-tests/libsentinel_bitops.rlib -o target/hardware-tests/revision
-target/hardware-tests/revision
-~~~
+Run `cargo host-test` for the register and board-revision decoders and `python3 tests/qemu.py` for the emulated console and chainloader. See [Testing](TESTING.md) for prerequisites, Fish commands, and repository rules.
 
 Build both configurations with `cargo os-build` and `cargo os-pi`. Boot with `cargo os-run` and enter `cpu`, `board`, and `sensors`. On QEMU virt, expect CPU data from the emulated registers, configured board addresses, and an unavailable sensor message.
 

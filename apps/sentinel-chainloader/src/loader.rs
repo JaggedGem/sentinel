@@ -4,6 +4,7 @@
 //! - [Load addresses](../../../crates/sentinel-layout/constants.rs#L11)
 //! - [Relocation loop](boot.s#L127)
 
+#[cfg(target_os = "none")]
 use core::arch::asm;
 
 use sentinel_layout::{CHAINLOADER_ADDRESS, KERNEL_LOAD_ADDRESS};
@@ -27,6 +28,7 @@ pub fn load_kernel(size: usize) {
 /// # Safety
 /// The load address must contain a complete executable AArch64 image ready
 /// for the current exception level and cache state. The entry must never return.
+#[cfg(target_os = "none")]
 pub unsafe fn jump_to_kernel() -> ! {
   unsafe {
     asm!(
