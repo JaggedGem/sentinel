@@ -6,7 +6,6 @@
 //! - [Address bounds](address.rs#L31)
 
 use sentinel_bitops::bit_mask;
-use sentinel_layout::PAGE_SIZE;
 
 use crate::{
   arch::aarch64::{
@@ -17,16 +16,11 @@ use crate::{
       mapper::TranslationMapper,
       pool::TranslationTablePool,
       registers::{
-        check_configured_registers, check_support, config_mair, config_tcr, config_ttbr,
+        check_configured_registers, check_support, config_mair, config_tcr, config_ttbr, enable_mmu,
       },
     },
   },
-  memory::{
-    address::{MemoryAddress, PhysAddr, VirtAddr},
-    layout::KernelLayout,
-    map::MemoryMap,
-    region::MemoryRegion,
-  },
+  memory::{layout::KernelLayout, map::MemoryMap},
   platform::memory::mmio_regions,
   println,
   sync::static_cell::StaticCell,
@@ -143,15 +137,11 @@ pub unsafe fn init(layout: &KernelLayout, memory_map: &MemoryMap) {
     });
   }
 
-  #[cfg(debug_assertions)]
-  validate_initial_mappings(
-    &mapper,
-    kernel_regions
-      .into_iter()
-      .map(|(region, _)| region)
-      .chain(memory_map.usable_regions())
-      .chain(mmio_regions()),
-  );
+  // enable the MMU only after configuring all of the required
+  // system registers and making the memory translation tables
+  unsafe {
+    enable_mmu();
+  }
 
   println!("MMU translation tables constructed");
   println!("Root table PA: {}", root_phys);
@@ -160,22 +150,4 @@ pub unsafe fn init(layout: &KernelLayout, memory_map: &MemoryMap) {
     pool.allocated_count(),
     TABLE_POOL_CAPACITY
   );
-}
-
-#[cfg(debug_assertions)]
-/// Verify that every mapped page translates to its own physical address.
-fn validate_initial_mappings<const N: usize>(
-  mapper: &TranslationMapper<'_, N>,
-  regions: impl IntoIterator<Item = MemoryRegion>,
-) {
-  for region in regions {
-    for addr in (region.start().addr()..region.end().addr()).step_by(PAGE_SIZE) {
-      let va = VirtAddr::new(addr as usize);
-      assert_eq!(
-        mapper.translate(va),
-        Ok(PhysAddr::new(addr)),
-        "Invalid identity mapping at {va} in region {region}"
-      );
-    }
-  }
 }

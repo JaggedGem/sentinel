@@ -75,6 +75,15 @@ pub fn wait_for_interrupt() {
   }
 }
 
+/// Invalidates all applicable stage-1 translations for the current VMID
+/// inside the Translation Lookaside Buffer (TLB), across ASIDs for the EL1/EL0 translation regime
+#[inline]
+pub fn invalidate_tlb() {
+  unsafe {
+    asm!("tlbi vmalle1", options(nostack, preserves_flags));
+  }
+}
+
 // MRS reads a system register. The register name is part of the instruction,
 // so each reader must supply it at assembly time.
 macro_rules! system_register_reader {
@@ -131,6 +140,7 @@ system_register_writer!(write_mair, "MAIR_EL1");
 system_register_writer!(write_tcr, "TCR_EL1");
 system_register_writer!(write_ttbr0, "TTBR0_EL1");
 system_register_writer!(write_ttbr1, "TTBR1_EL1");
+system_register_writer!(write_sctlr, "SCTLR_EL1");
 
 #[cfg(feature = "rpi3")]
 pub fn data_cache_enabled() -> bool {

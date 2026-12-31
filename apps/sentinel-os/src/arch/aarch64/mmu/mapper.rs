@@ -16,6 +16,10 @@ use crate::{
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[expect(
+  dead_code,
+  reason = "Reports software translation failures in MMU tests"
+)]
 pub enum TranslationError {
   OutsideAddressSpace,
   UnmappedAddress,
@@ -253,6 +257,10 @@ impl<'a, const N: usize> TranslationMapper<'a, N> {
     self.map_range(virt_start, region.start(), region.size(), attributes)
   }
 
+  #[expect(
+    dead_code,
+    reason = "Walks page tables to verify mappings in MMU tests"
+  )]
   pub fn translate(&self, address: VirtAddr) -> Result<PhysAddr, TranslationError> {
     let translation_addr = TranslationAddress::new(address)?;
     let root = self.pool.get(self.root).expect("Root table must exist");
