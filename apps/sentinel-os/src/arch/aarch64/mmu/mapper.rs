@@ -132,10 +132,10 @@ impl<'a, const N: usize> TranslationMapper<'a, N> {
     phys_addr: PhysAddr,
     attributes: MappingAttributes,
   ) -> Result<(), MappingError> {
-    // checks whether the physical address is inside RAM bounds
+    // checks whether the physical address is inside the configured address space's bounds
     // it also checks for proper alignment
     let desc = Descriptor::l3_page(phys_addr, attributes)?;
-    // checks whether the virtual address is inside RAM bounds
+    // checks whether the virtual address is inside the configured address space's bounds
     let translation_addr = TranslationAddress::new(virt_addr)?;
 
     if !virt_addr.is_aligned(PAGE_SIZE) {
@@ -166,10 +166,10 @@ impl<'a, const N: usize> TranslationMapper<'a, N> {
     phys_addr: PhysAddr,
     attributes: MappingAttributes,
   ) -> Result<(), MappingError> {
-    // checks whether the physical address is inside RAM bounds
+    // checks whether the physical address is inside the configured address space's bounds
     // it also checks for proper alignment
     let desc = Descriptor::l2_block(phys_addr, attributes)?;
-    // checks whether the virtual address is inside RAM bounds
+    // checks whether the virtual address is inside the configured address space's bounds
     let translation_addr = TranslationAddress::new(virt_addr)?;
 
     if !virt_addr.is_aligned(L2_BLOCK_SIZE) {
@@ -191,6 +191,10 @@ impl<'a, const N: usize> TranslationMapper<'a, N> {
       .map_err(|_| MappingError::EntryAlreadyValid)
   }
 
+  /// Maps a range using 2 MiB blocks and 4 KiB pages.
+  ///
+  /// On failure, mappings created before the error
+  /// may remain in the translation hierarchy.
   pub fn map_range(
     &mut self,
     virt_start: VirtAddr,
@@ -198,7 +202,7 @@ impl<'a, const N: usize> TranslationMapper<'a, N> {
     size: u64,
     attributes: MappingAttributes,
   ) -> Result<(), MappingError> {
-    if !size.is_multiple_of(PAGE_SIZE as u64) {
+    if size == 0 || !size.is_multiple_of(PAGE_SIZE as u64) {
       return Err(MappingError::InvalidMappingRange);
     }
 
