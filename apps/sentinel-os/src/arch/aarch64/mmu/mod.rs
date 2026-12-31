@@ -91,9 +91,15 @@ pub unsafe fn init(layout: &KernelLayout, memory_map: &MemoryMap) {
     .phys_addr(root)
     .expect("Root table must have a physical address");
 
-  config_mair();
-  config_tcr();
-  config_ttbr(root_phys);
+  // SAFETY: The boot core has exclusive access and check_support verified
+  // EL1, CPU capabilities, and disabled translation. The kernel table pool
+  // owns the root, which we populate below using the matching MAIR indices.
+  // TCR disables TTBR1 walks and the following ISB synchronizes the writes.
+  unsafe {
+    config_mair();
+    config_tcr();
+    config_ttbr(root_phys);
+  }
 
   instruction_sync_barrier();
 

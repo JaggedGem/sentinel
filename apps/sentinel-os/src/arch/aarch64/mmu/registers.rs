@@ -1,6 +1,5 @@
-#![expect(dead_code, reason = "Will be implemented in MMU init")]
-
 use sentinel_bitops::field_value;
+use sentinel_layout::PAGE_SIZE;
 
 use crate::{
   arch::aarch64::{
@@ -69,9 +68,14 @@ pub fn check_support() -> Result<(), MMUSupportError> {
   Ok(())
 }
 
-/// Writes the currently supported memory types
-pub fn config_mair() {
-  write_mair(MAIR_EL1_VALUE);
+/// Sets the memory attributes used by the kernel's page descriptors.
+///
+/// # Safety
+///
+/// Call during exclusive EL1 initialization with the MMU disabled. Page
+/// descriptors must use the attribute indices defined by this MAIR layout.
+pub unsafe fn config_mair() {
+  unsafe { write_mair(MAIR_EL1_VALUE) };
 }
 
 // used https://support.arm.com/documentation/ddi0601/2026-03/AArch64-Registers/TCR-EL1--Translation-Control-Register--EL1-?lang=en
@@ -92,6 +96,7 @@ const TCR_EL1_VALUE: u64 = {
   value |= field_value!(u64, 28, 2, 0b00); // SH1: non-shareable
   value |= field_value!(u64, 30, 2, 0b10); // TG1: 4 KiB granule (different encoding from TG0)
 
+  assert!(PA_BITS == 32);
   value |= field_value!(u64, 32, 3, 0b000); // IPS: 32-bit physical addresses
   value |= field_value!(u64, 36, 1, 0); // AS: 8-bit ASIDs
   value |= field_value!(u64, 37, 1, 0); // TBI0: check the lower region's top byte
@@ -99,16 +104,37 @@ const TCR_EL1_VALUE: u64 = {
   value
 };
 
-pub fn config_tcr() {
-  write_tcr(TCR_EL1_VALUE);
+/// Configures 4 KiB translation tables and disables TTBR1 walks.
+///
+/// # Safety
+///
+/// Call during exclusive EL1 initialization with the MMU disabled after
+/// verifying CPU support with [`check_support`]. Synchronize the register
+/// changes before using the new translation regime.
+pub unsafe fn config_tcr() {
+  unsafe { write_tcr(TCR_EL1_VALUE) };
 }
 
-pub fn config_ttbr(t_table_addr: PhysAddr) {
-  // we're able to write the address directly because
-  // it is guaranteed to be 4 KiB aligned and we don't need ASID
-  write_ttbr0(t_table_addr.addr());
+/// Installs the kernel root table with ASID zero and clears TTBR1.
+///
+/// # Safety
+///
+/// Call during exclusive EL1 initialization with the MMU disabled and TTBR1
+/// walks disabled. The address must identify a root table within the configured
+/// physical address range. Initialize it before enabling translation and keep
+/// it allocated while in use.
+///
+/// # Panics
+///
+/// Panics if the root table address is not page-aligned.
+pub unsafe fn config_ttbr(t_table_addr: PhysAddr) {
+  assert!(t_table_addr.is_aligned(PAGE_SIZE));
 
-  write_ttbr1(0);
+  // The aligned physical address leaves the ASID and control bits clear.
+  unsafe {
+    write_ttbr0(t_table_addr.addr());
+    write_ttbr1(0);
+  }
 }
 
 pub fn check_configured_registers(t_table_addr: PhysAddr) -> bool {

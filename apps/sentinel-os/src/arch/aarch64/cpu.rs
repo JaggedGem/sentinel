@@ -108,7 +108,14 @@ system_register_reader!(read_ttbr1, "TTBR1_EL1");
 // so each writer must supply it at assembly time.
 macro_rules! system_register_writer {
   ($name:ident, $register:literal) => {
-    pub fn $name(value: u64) {
+    #[doc = concat!("Writes `", $register, "`.")]
+    ///
+    /// # Safety
+    ///
+    /// The caller must have permission to write this register, supply a value
+    /// valid for the CPU and translation regime, and perform any required
+    /// synchronization before relying on the new configuration.
+    pub unsafe fn $name(value: u64) {
       unsafe {
         asm!(
           concat!("msr ", $register, ", {value}"),
