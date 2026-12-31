@@ -4,12 +4,12 @@
 //! References
 //! - [Arm memory management, descriptor formats](https://developer.arm.com/-/media/Arm%20Developer%20Community/PDF/Learn%20the%20Architecture/LearnTheArchitecture-MemoryManagement-101811_0100_00_en.pdf#page=17)
 
-use sentinel_bitops::{BitField, BitOps, bit_mask, field_mask};
+use sentinel_bitops::{BitField, BitOps, field_mask};
 
 use sentinel_layout::PAGE_SIZE;
 
 use crate::{
-  arch::aarch64::mmu::PA_SPACE_SIZE,
+  arch::aarch64::mmu::{L2_BLOCK_SIZE, PA_SPACE_SIZE},
   memory::address::{MemoryAddress, PhysAddr},
 };
 
@@ -19,8 +19,6 @@ const DESCRIPTOR_TYPE_FIELD: BitField = BitField::new(0, 2);
 const TABLE_DESCRIPTOR_TYPE: u64 = 0b11;
 const BLOCK_DESCRIPTOR_TYPE: u64 = 0b01;
 const PAGE_DESCRIPTOR_TYPE: u64 = 0b11;
-
-const L2_BLOCK_SIZE: usize = bit_mask!(usize, 21);
 
 // Physical address (PA) masks describe the hardware format. Constructors
 // separately enforce the smaller physical address space selected by the kernel.
@@ -52,6 +50,10 @@ const MEMORY_EXECUTE_NEVER: u64 = 0b11;
 pub enum DescriptorError {
   UnalignedAddress,
   OutsideAddressSpace,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MappingAttributesError {
   InvalidMappingAttributes,
 }
 
@@ -97,10 +99,12 @@ impl MappingAttributes {
     memory_type: MemoryType,
     access_permission: AccessPermission,
     execute_never: bool,
-  ) -> Result<Self, DescriptorError> {
+  ) -> Result<Self, MappingAttributesError> {
     match (memory_type, access_permission, execute_never) {
-      (MemoryType::Device, _, false) => Err(DescriptorError::InvalidMappingAttributes),
-      (_, AccessPermission::ReadWrite, false) => Err(DescriptorError::InvalidMappingAttributes),
+      (MemoryType::Device, _, false) => Err(MappingAttributesError::InvalidMappingAttributes),
+      (_, AccessPermission::ReadWrite, false) => {
+        Err(MappingAttributesError::InvalidMappingAttributes)
+      }
       _ => Ok(Self {
         memory_type,
         access_permission,

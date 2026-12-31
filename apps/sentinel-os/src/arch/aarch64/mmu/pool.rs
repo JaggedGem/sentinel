@@ -1,3 +1,5 @@
+use sentinel_layout::PAGE_SIZE;
+
 use crate::{
   arch::aarch64::mmu::table::TranslationTable,
   memory::address::{MemoryAddress, PhysAddr},
@@ -58,5 +60,23 @@ impl<const N: usize> TranslationTablePool<N> {
     let table = self.get(handle)?;
 
     Some(PhysAddr::new(table.virt_addr().addr() as u64))
+  }
+
+  pub fn handle_from_phys_addr(&self, phys_addr: PhysAddr) -> Option<TableHandle> {
+    let base = self.tables.as_ptr().addr();
+    let addr = phys_addr.addr() as usize;
+
+    if !phys_addr.is_aligned(PAGE_SIZE) {
+      return None;
+    }
+
+    let offset = addr.checked_sub(base)?;
+    let index = offset / PAGE_SIZE;
+
+    if index >= self.next_free {
+      return None;
+    }
+
+    Some(TableHandle(index))
   }
 }

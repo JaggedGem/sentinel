@@ -7,21 +7,26 @@
 //! - [Arm Memory management §7, translation granules and block sizes](https://developer.arm.com/-/media/Arm%20Developer%20Community/PDF/Learn%20the%20Architecture/LearnTheArchitecture-MemoryManagement-101811_0100_00_en.pdf#page=18)
 //! - [Address bounds](address.rs#L31)
 
+use sentinel_bitops::bit_mask;
+
 use crate::{arch::aarch64::mmu::pool::TranslationTablePool, sync::static_cell::StaticCell};
 
-pub mod address;
-pub mod descriptor;
-pub mod pool;
-pub mod table;
+mod address;
+mod descriptor;
+mod mapper;
+mod pool;
+mod table;
 
-pub const VA_BITS: u32 = 32;
-pub const VA_SPACE_SIZE: u64 = 1u64 << VA_BITS;
-pub const VA_MAX: u64 = VA_SPACE_SIZE - 1;
+const L2_BLOCK_SIZE: usize = bit_mask!(usize, 21);
 
-pub const PA_BITS: u32 = 32;
-pub const PA_SPACE_SIZE: u64 = 1u64 << PA_BITS;
+const VA_BITS: u32 = 32;
+const VA_SPACE_SIZE: u64 = 1u64 << VA_BITS;
+const VA_MAX: u64 = VA_SPACE_SIZE - 1;
 
-pub const TABLE_POOL_CAPACITY: usize = 32;
+const PA_BITS: u32 = 32;
+const PA_SPACE_SIZE: u64 = 1u64 << PA_BITS;
+
+const TABLE_POOL_CAPACITY: usize = 32;
 const _: () = assert!(TABLE_POOL_CAPACITY > 0);
 
 static TABLE_POOL: StaticCell<TranslationTablePool<TABLE_POOL_CAPACITY>> =
