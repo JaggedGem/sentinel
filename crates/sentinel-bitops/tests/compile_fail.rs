@@ -20,10 +20,25 @@ fn invalid_bit_and_field_bounds_fail_at_compile_time() {
   assert!(build.success());
   let source = temp.path().join("invalid.rs");
   for (expression, message) in [
-    ("bit_mask!(u32,32)", "bit index out of bounds"),
-    ("field_mask!(u64,0,0)", "bitfield width must be nonzero"),
-    ("field_mask!(u32,0,33)", "bitfield width exceeds word size"),
-    ("field_mask!(u64,63,2)", "bitfield exceeds word bounds"),
+    ("const { bit_mask!(u32,32) }", "bit index out of bounds"),
+    (
+      "const { field_mask!(u64,0,0) }",
+      "bitfield width must be nonzero",
+    ),
+    (
+      "const { field_mask!(u32,0,33) }",
+      "bitfield width exceeds word size",
+    ),
+    (
+      "const { field_mask!(u64,63,2) }",
+      "bitfield exceeds word bounds",
+    ),
+    (
+      "const { field_value!(u32, 0, 3, 8) }",
+      "value exceeds bitfield width",
+    ),
+    ("0u32.get_bit::<32>()", "bit index out of bounds"),
+    ("0u64.get_field::<63, 2>()", "bitfield exceeds word bounds"),
   ] {
     std::fs::write(
       &source,

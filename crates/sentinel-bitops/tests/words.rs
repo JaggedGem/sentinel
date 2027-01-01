@@ -1,5 +1,5 @@
 use pretty_assertions::assert_eq;
-use sentinel_bitops::{BitField, BitOps, bit_mask, field_mask, field_masks};
+use sentinel_bitops::{BitField, BitOps, bit_mask, field_mask, field_masks, field_value};
 
 macro_rules! check_word {
   ($test:ident,$word:ty) => {
@@ -10,6 +10,26 @@ macro_rules! check_word {
       assert_eq!(bit_mask!($word, TOP), high);
       for i in 0..=TOP {
         assert_eq!(<$word>::bit_mask_at(i), 1 << i);
+        let mut bits: $word = 0;
+        bits.set_bit_at(i);
+        assert!(bits.get_bit_at(i));
+        bits.toggle_bit_at(i);
+        assert_eq!(bits, 0);
+        bits.write_bit_at(i, true);
+        bits.clear_bit_at(i);
+        assert_eq!(bits, 0);
+        bits.write_bit_at(i, false);
+        assert_eq!(bits, 0);
+        let width = <$word>::BITS - i;
+        let mask = <$word>::MAX << i;
+        assert_eq!(<$word>::field_mask_at(i, width), mask);
+        assert_eq!(<$word>::field_value_at(i, width, 1), 1 << i);
+        bits = <$word>::MAX;
+        bits.set_field_at(i, width, 1);
+        assert_eq!(bits, !mask | (1 << i));
+        assert_eq!(bits.get_field_at(i, width), 1);
+        bits.clear_field_at(i, width);
+        assert_eq!(bits, !mask);
       }
       let mut word: $word = 1;
       word.set_bit::<TOP>();
@@ -62,4 +82,46 @@ fn rejects_first_invalid_bit() {
 #[should_panic(expected = "value exceeds bitfield width")]
 fn rejects_truncation() {
   0u64.set_field::<60, 4>(16);
+}
+
+#[test]
+fn invalid_runtime_writes_leave_word_unchanged() {
+  for (offset, width, value) in [
+    (0, 0, 0),
+    (0, 33, 0),
+    (u32::MAX, 2, 0),
+    (31, 2, 0),
+    (4, 3, 8),
+  ] {
+    let mut word = 0x55u32;
+    assert!(
+      std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        word.set_field_at(offset, width, value);
+      }))
+      .is_err()
+    );
+    assert_eq!(word, 0x55);
+  }
+}
+
+#[test]
+fn macros_accept_constants_and_evaluate_runtime_arguments_once() {
+  const BIT: u32 = bit_mask!(u32, 4);
+  const MASKS: (u32, u32) = field_masks!(u32, 4, 3);
+  const MASK: u32 = field_mask!(u32, 4, 3);
+  const VALUE: u32 = field_value!(u32, 4, 3, 5);
+  let mut args = [4, 4, 3, 4, 3, 4, 3, 5].into_iter();
+  let mut next = || args.next().unwrap();
+  assert_eq!(bit_mask!(u32, next()), BIT);
+  assert_eq!(field_masks!(u32, next(), next()), MASKS);
+  assert_eq!(field_mask!(u32, next(), next()), MASK);
+  assert_eq!(field_value!(u32, next(), next(), next()), VALUE);
+  assert_eq!(args.next(), None);
+}
+
+#[test]
+#[should_panic(expected = "value exceeds bitfield width")]
+fn runtime_macro_rejects_truncation() {
+  let value = std::hint::black_box(8);
+  let _ = field_value!(u32, 4, 3, value);
 }

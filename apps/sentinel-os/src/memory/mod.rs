@@ -8,6 +8,7 @@ pub mod address;
 pub mod frame;
 pub mod layout;
 pub mod map;
+pub mod pmm;
 pub mod region;
 
 pub use sentinel_layout::PAGE_SIZE;
