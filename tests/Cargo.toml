@@ -16,3 +16,7 @@ pretty_assertions.workspace = true
 [features]
 default = ["qemu-virt"]
 qemu-virt = []
+
+[[test]]
+name = "abort"
+path = "abort.rs"

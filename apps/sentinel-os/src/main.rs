@@ -99,6 +99,17 @@ pub extern "C" fn kernel_main() -> ! {
   shell.run();
 }
 
+fn print_memory_fault(fault: &exceptions::MemoryFault) {
+  println!();
+  println!("Memory abort:");
+  println!("  Status: {:?}", fault.status);
+  println!("  Access: {:?}", fault.access_type);
+  match fault.address {
+    Some(address) => println!("  Virtual address: {}", address),
+    None => println!("  Virtual address: unavailable (FnV)"),
+  }
+}
+
 #[panic_handler]
 fn panic(info: &PanicInfo) -> ! {
   cpu::mask_exceptions();

@@ -1,5 +1,3 @@
-#![allow(dead_code)]
-
 use sentinel_layout::PAGE_SIZE;
 
 use crate::{
@@ -58,14 +56,17 @@ impl TranslationTable {
     Ok(())
   }
 
+  #[expect(dead_code, reason = "Overwrites an existing descriptor in MMU tests")]
   pub const fn replace(&mut self, index: usize, entry: Descriptor) {
     self.entries[index] = entry;
   }
 
+  #[expect(dead_code, reason = "Invalidates a single descriptor in MMU tests")]
   pub const fn clear(&mut self, index: usize) {
     self.replace(index, Descriptor::invalid());
   }
 
+  #[expect(dead_code, reason = "Restores an empty translation table in MMU tests")]
   pub const fn reset(&mut self) {
     self.entries = [Descriptor::invalid(); _];
   }

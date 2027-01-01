@@ -1,3 +1,5 @@
+use core::fmt;
+
 use sentinel_bitops::{BitField, BitOps};
 
 const ESR_EXCEPTION_CLASS: BitField = BitField::new(26, 6);
@@ -49,6 +51,43 @@ pub enum ExceptionSource {
   LowerElAArch32,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ExceptionClass {
+  UnknownReason,
+  TrappedWfiWfe,
+  SupervisorCall,
+  TrappedSystemRegisterAccess,
+  InstructionAbortLowerEl,
+  InstructionAbortCurrentEl,
+  PcAlignmentFault,
+  DataAbortLowerEl,
+  DataAbortCurrentEl,
+  SpAlignmentFault,
+  SError,
+  BreakpointInstruction,
+  Unhandled,
+}
+
+impl fmt::Display for ExceptionClass {
+  fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+    f.write_str(match self {
+      Self::UnknownReason => "Unknown reason",
+      Self::TrappedWfiWfe => "Trapped WFI/WFE",
+      Self::SupervisorCall => "Supervisor call",
+      Self::TrappedSystemRegisterAccess => "Trapped system register access",
+      Self::InstructionAbortLowerEl => "Instruction abort from lower EL",
+      Self::InstructionAbortCurrentEl => "Instruction abort from current EL",
+      Self::PcAlignmentFault => "PC alignment fault",
+      Self::DataAbortLowerEl => "Data abort from lower EL",
+      Self::DataAbortCurrentEl => "Data abort from current EL",
+      Self::SpAlignmentFault => "SP alignment fault",
+      Self::SError => "SError",
+      Self::BreakpointInstruction => "Breakpoint instruction",
+      Self::Unhandled => "Unhandled exception class",
+    })
+  }
+}
+
 impl ExceptionContext {
   pub fn kind(&self) -> ExceptionKind {
     match self.vector % 4 {
@@ -76,21 +115,21 @@ impl ExceptionContext {
       .get_field::<{ ESR_EXCEPTION_CLASS.offset }, { ESR_EXCEPTION_CLASS.width }>() as u8
   }
 
-  pub fn exception_class_name(&self) -> &'static str {
+  pub fn exception_class(&self) -> ExceptionClass {
     match self.ec() {
-      0x00 => "Unknown reason",
-      0x01 => "Trapped WFI/WFE",
-      0x15 => "Supervisor call",
-      0x18 => "Trapped system register access",
-      0x20 => "Instruction abort from lower EL",
-      0x21 => "Instruction abort from current EL",
-      0x22 => "PC alignment fault",
-      0x24 => "Data abort from lower EL",
-      0x25 => "Data abort from current EL",
-      0x26 => "SP alignment fault",
-      0x2F => "SError",
-      0x3C => "Breakpoint instruction",
-      _ => "Unhandled exception class",
+      0x00 => ExceptionClass::UnknownReason,
+      0x01 => ExceptionClass::TrappedWfiWfe,
+      0x15 => ExceptionClass::SupervisorCall,
+      0x18 => ExceptionClass::TrappedSystemRegisterAccess,
+      0x20 => ExceptionClass::InstructionAbortLowerEl,
+      0x21 => ExceptionClass::InstructionAbortCurrentEl,
+      0x22 => ExceptionClass::PcAlignmentFault,
+      0x24 => ExceptionClass::DataAbortLowerEl,
+      0x25 => ExceptionClass::DataAbortCurrentEl,
+      0x26 => ExceptionClass::SpAlignmentFault,
+      0x2F => ExceptionClass::SError,
+      0x3C => ExceptionClass::BreakpointInstruction,
+      _ => ExceptionClass::Unhandled,
     }
   }
 

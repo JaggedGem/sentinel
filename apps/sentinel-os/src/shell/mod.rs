@@ -17,7 +17,8 @@ use core::{fmt, time::Duration};
 use crate::{
   arch::aarch64::{
     cpu::{
-      current_el, read_isar0, read_midr, read_mmfr0, read_mpidr, read_pfr0, trigger_breakpoint,
+      self, current_el, read_isar0, read_midr, read_mmfr0, read_mpidr, read_pfr0,
+      trigger_breakpoint,
     },
     cpuid::{
       FpSupport, MMFR0_PARANGE, parse_isar0_crypto, parse_midr, parse_mmfr0, parse_mpidr,
@@ -111,7 +112,11 @@ impl<'a> Shell<'a> {
       "Pause the shell for up to 60 seconds",
       Shell::sleep,
     ),
-    Command::simple("fault", "Trigger a breakpoint", Shell::fault),
+    Command::with_args(
+      "fault [subcommand]",
+      "Trigger a fatal exception (default: breakpoint)",
+      Shell::fault,
+    ),
     Command::simple("uart", "Show UART receive statistics", Shell::uart),
     Command::with_args(
       "reboot [millis]",
@@ -135,6 +140,29 @@ impl<'a> Shell<'a> {
       "Show host platform information",
       Shell::platform,
     ),
+  ];
+
+  const FAULT_COMMANDS: &'a [Command<'a>] = &[
+    Command::simple("help", "List fault triggers", Shell::fault_help),
+    Command::simple("breakpoint", "Trigger a breakpoint", |_| {
+      trigger_breakpoint()
+    }),
+    Command::simple("read", "Read an unmapped page", |_| cpu::fault_read()),
+    Command::simple("write", "Write an unmapped page", |_| cpu::fault_write()),
+    Command::simple(
+      "execute",
+      "Fetch an instruction from an unmapped page",
+      |_| cpu::fault_execute(),
+    ),
+    Command::simple("permission", "Write to read-only kernel text", |_| {
+      cpu::fault_permission()
+    }),
+    Command::simple("alignment", "Perform a misaligned exclusive load", |_| {
+      cpu::fault_alignment()
+    }),
+    Command::simple("out-of-range", "Read beyond the 32-bit VA range", |_| {
+      cpu::fault_out_of_range()
+    }),
   ];
 
   #[cfg(feature = "rpi3")]
@@ -250,6 +278,8 @@ impl<'a> Shell<'a> {
   fn help(&self) {
     println!("Commands");
     Command::print_list(Self::COMMANDS);
+    println!();
+    self.fault_help();
 
     #[cfg(feature = "rpi3")]
     {
@@ -367,8 +397,16 @@ impl<'a> Shell<'a> {
     );
   }
 
-  fn fault(&self) {
-    trigger_breakpoint();
+  fn fault_help(&self) {
+    println!("Fault subcommands (triggers halt the kernel)");
+    Command::print_list(Self::FAULT_COMMANDS);
+  }
+
+  fn fault(&mut self, args: &mut Args<'_>) -> CommandResult<()> {
+    let name = args.next().unwrap_or("breakpoint");
+    let command = Command::find(Self::FAULT_COMMANDS, name)
+      .ok_or(CommandError::InvalidArgument("fault subcommand"))?;
+    command.run(self, args)
   }
 
   fn uptime(&self) {

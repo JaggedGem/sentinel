@@ -54,12 +54,7 @@ pub enum MappingAttributesError {
   InvalidMappingAttributes,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum TranslationLevel {
-  L1,
-  L2,
-  L3,
-}
+pub use super::level::TranslationLevel;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DescriptorKind {

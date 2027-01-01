@@ -29,12 +29,15 @@ use crate::{
 mod address;
 mod attributes;
 mod descriptor;
+mod level;
 mod mapper;
 mod pool;
 mod registers;
 mod table;
 #[cfg(test)]
 mod tests;
+
+pub use descriptor::TranslationLevel;
 
 const L2_BLOCK_SIZE: usize = bit_mask!(usize, 21);
 

@@ -45,6 +45,45 @@ pub fn trigger_breakpoint() {
   }
 }
 
+// The last page of the 32-bit VA space is unmapped on both boards.
+// Use instructions directly so Rust never dereferences an invalid pointer.
+const UNMAPPED_PAGE: usize = 0xffff_f000;
+
+pub fn fault_read() {
+  unsafe { asm!("ldr xzr, [{addr}]", addr = in(reg) UNMAPPED_PAGE, options(nostack)) }
+}
+
+pub fn fault_write() {
+  unsafe { asm!("str xzr, [{addr}]", addr = in(reg) UNMAPPED_PAGE, options(nostack)) }
+}
+
+pub fn fault_execute() {
+  unsafe { asm!("br {addr}", addr = in(reg) UNMAPPED_PAGE, options(noreturn)) }
+}
+
+pub fn fault_permission() {
+  // Attempt to store the original instruction back into the RX mapping.
+  unsafe {
+    asm!(
+      "ldr {word:w}, [{addr}]",
+      "str {word:w}, [{addr}]",
+      word = out(reg) _,
+      addr = in(reg) trigger_breakpoint as *const (),
+      options(nostack)
+    )
+  }
+}
+
+pub fn fault_alignment() {
+  // Exclusive loads require natural alignment even with SCTLR_EL1.A clear.
+  let words = [0u64; 2];
+  unsafe { asm!("ldxr xzr, [{addr}]", addr = in(reg) words.as_ptr().byte_add(1), options(nostack)) }
+}
+
+pub fn fault_out_of_range() {
+  unsafe { asm!("ldr xzr, [{addr}]", addr = in(reg) 1usize << 32, options(nostack)) }
+}
+
 pub fn mask_exceptions() {
   unsafe {
     asm!(

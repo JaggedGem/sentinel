@@ -5,7 +5,10 @@
 //! - [Cortex-A53 §4.3.57, exception syndrome fields (ESR_EL1)](https://documentation-service.arm.com/static/5e907590c8052b1608761100#page=158)
 //! - [Saved registers and vector slots](vectors.s#L78)
 
+mod abort;
 mod context;
+
+pub use abort::MemoryFault;
 pub use context::*;
 
 use sentinel_bitops::BitOps;
@@ -22,7 +25,7 @@ use crate::{
 // interrupt request (FIQ) exceptions. DAIFSet/Clr use a four-bit immediate,
 // so the I bit at register position 7 is bit 1 in the instruction.
 const DAIF_IRQ_MASK_INDEX: u32 = 7;
-global_asm!(include_str!("vectors.s"), options(raw));
+global_asm!(include_str!("../vectors.s"), options(raw));
 
 unsafe extern "C" {
   static __exception_vectors: u8;
@@ -146,8 +149,13 @@ fn fatal_exception(message: &str, ctx: &ExceptionContext) -> ! {
       println!();
       println!("Exception syndrome:");
       println!("  EC:  {:#04x}", ec);
-      println!("  Class: {}", ctx.exception_class_name());
+      println!("  Class: {}", ctx.exception_class());
       println!("  ISS: {:#010x}", ctx.iss());
+      if matches!(ctx.kind(), ExceptionKind::Synchronous)
+        && let Some(fault) = MemoryFault::decode(ctx)
+      {
+        crate::print_memory_fault(&fault);
+      }
     }
     _ => {}
   }

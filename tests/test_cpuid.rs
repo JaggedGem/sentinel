@@ -127,10 +127,8 @@ fn exception_vectors_and_syndrome_fields() {
     (63, "Unhandled exception class"),
   ] {
     ctx.esr = (u64::from(ec) << 26) | 0x03ff_ffff;
-    assert_eq!(
-      (ctx.ec(), ctx.iss(), ctx.exception_class_name()),
-      (ec, 0x1ff_ffff, name)
-    );
+    assert_eq!((ctx.ec(), ctx.iss()), (ec, 0x1ff_ffff));
+    assert_eq!(ctx.exception_class().to_string(), name);
   }
 }
 
