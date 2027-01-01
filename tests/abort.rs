@@ -1,10 +1,10 @@
 #![allow(dead_code, unfulfilled_lint_expectations)]
 
-#[path = "../apps/sentinel-os/src/memory"]
+#[path = "os-src/memory"]
 mod memory {
   pub mod address;
 }
-#[path = "../apps/sentinel-os/src/arch"]
+#[path = "os-src/arch"]
 mod arch {
   pub mod aarch64 {
     pub mod mmu {
@@ -75,14 +75,49 @@ fn uses_saved_far_and_respects_access_and_class() {
   assert_eq!(fault.access_type, AccessType::Write);
   assert_eq!(fault.status, Permission(L3));
   assert_eq!(fault.address, Some(VirtAddr::new(ctx.far as usize)));
-  for ec in [0x21, 0x25] {
-    let fault = MemoryFault::decode(&context(ec, (1 << 10) | 0x10)).unwrap();
-    assert_eq!(fault.address, None);
-  }
   let fault = MemoryFault::decode(&context(0x21, 0x21)).unwrap();
   assert_eq!(fault.access_type, AccessType::Execute);
   assert_eq!(fault.status, Unknown(0x21));
   for ec in [0, 0x20, 0x24] {
     assert!(MemoryFault::decode(&context(ec, 7)).is_none());
   }
+}
+
+#[test]
+fn fnv_only_invalidates_external_aborts_outside_table_walks() {
+  const FNV: u64 = 1 << 10;
+  for ec in [0x21, 0x25] {
+    for fsc in [0x00, 0x05, 0x09, 0x0f, 0x10, 0x15] {
+      for flag in [0, FNV] {
+        let ctx = context(ec, flag | fsc);
+        let fault = MemoryFault::decode(&ctx).unwrap();
+        let expected = if fsc == 0x10 && flag == FNV {
+          None
+        } else {
+          Some(VirtAddr::new(ctx.far as usize))
+        };
+        assert_eq!(fault.address, expected, "EC {ec:#x}, ISS {:#x}", flag | fsc);
+      }
+    }
+  }
+}
+
+#[test]
+fn unsupported_levels_and_reserved_codes_do_not_claim_a_valid_address() {
+  for ec in [0x21, 0x25] {
+    for fsc in [0x04, 0x08, 0x0c, 0x14, 0x22, 0x3f] {
+      let fault = MemoryFault::decode(&context(ec, fsc)).unwrap();
+      assert_eq!(fault.status, Unknown(fsc as u8));
+      assert_eq!(fault.address, None);
+    }
+  }
+}
+
+#[test]
+fn alignment_address_is_only_decoded_for_data_aborts() {
+  let data = context(0x25, 0x21);
+  let fault = MemoryFault::decode(&data).unwrap();
+  assert_eq!(fault.address, Some(VirtAddr::new(data.far as usize)));
+  let instruction = MemoryFault::decode(&context(0x21, 0x21)).unwrap();
+  assert_eq!(instruction.address, None);
 }

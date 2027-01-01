@@ -54,7 +54,6 @@ impl MemoryRegion {
     self.end.addr() - self.start.addr()
   }
 
-  #[expect(dead_code, reason = "Checks region bounds during address mapping")]
   pub fn contains(self, addr: PhysAddr) -> bool {
     addr >= self.start && addr < self.end
   }

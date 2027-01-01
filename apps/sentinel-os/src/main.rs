@@ -106,7 +106,7 @@ fn print_memory_fault(fault: &exceptions::MemoryFault) {
   println!("  Access: {:?}", fault.access_type);
   match fault.address {
     Some(address) => println!("  Virtual address: {}", address),
-    None => println!("  Virtual address: unavailable (FnV)"),
+    None => println!("  Virtual address: unavailable"),
   }
 }
 

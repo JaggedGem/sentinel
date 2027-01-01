@@ -61,6 +61,28 @@ pub fn fault_execute() {
   unsafe { asm!("br {addr}", addr = in(reg) UNMAPPED_PAGE, options(noreturn)) }
 }
 
+pub fn fault_execute_never() -> Result<(), &'static str> {
+  use crate::memory::{
+    address::{MemoryAddress, PhysAddr},
+    layout::KernelLayout,
+  };
+
+  // A nonzero mutable u32 places a naturally aligned RET in .data.
+  static mut RET: u32 = 0xd65f_03c0;
+  let target = &raw const RET;
+  // The MMU identity maps the linker writable region as RW, PXN and UXN.
+  let writable = KernelLayout::from_linker().writable();
+  if !writable.contains(PhysAddr::new(target.addr() as u64)) {
+    return Err("Execute-never test target is outside writable kernel memory");
+  }
+
+  // BLR writes x30. Allow a normal call return if execute protection fails.
+  unsafe {
+    asm!("blr {target}", target = in(reg) target, clobber_abi("C"));
+  }
+  Err("Memory protection validation failed: writable data executed and returned")
+}
+
 pub fn fault_permission() {
   // Attempt to store the original instruction back into the RX mapping.
   unsafe {

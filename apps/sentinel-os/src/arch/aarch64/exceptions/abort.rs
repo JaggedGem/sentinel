@@ -25,6 +25,7 @@ pub enum FaultStatus {
 }
 
 impl FaultStatus {
+  /// Unsupported L0 translations and table walks retain the full FSC as Unknown.
   pub fn from_raw(fsc: u8) -> Self {
     let with_level = |fault: fn(TranslationLevel) -> Self| {
       let level =
@@ -61,6 +62,8 @@ pub struct MemoryFault {
 }
 
 impl MemoryFault {
+  /// Decodes current-EL instruction and data aborts only. Lower-EL aborts
+  /// return None until SentinelOS supports EL0.
   pub fn decode(context: &ExceptionContext) -> Option<Self> {
     let class = context.exception_class();
     let iss = context.iss();
@@ -77,7 +80,13 @@ impl MemoryFault {
       (ExceptionClass::InstructionAbortCurrentEl, 0x21) => FaultStatus::Unknown(fsc),
       _ => FaultStatus::from_raw(fsc),
     };
-    let address = (!iss.get_bit::<ISS_FNV_INDEX>()).then(|| VirtAddr::new(context.far as usize));
+    // ESR_EL1 defines FnV only for IFSC/DFSC 0x10. For unsupported
+    // syndromes leave FAR in the raw dump without claiming a valid VA.
+    let address = match status {
+      FaultStatus::Unknown(_) => None,
+      FaultStatus::ExternalAbortNotOnWalk if iss.get_bit::<ISS_FNV_INDEX>() => None,
+      _ => Some(VirtAddr::new(context.far as usize)),
+    };
 
     Some(Self {
       status,

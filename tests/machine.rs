@@ -67,6 +67,38 @@ pub mod cpu {
     timer::NOW.set(timer::COMPARE.get());
   }
   pub fn data_sync_barrier() {}
+  pub fn instruction_sync_barrier() {}
+  pub fn invalidate_tlb() {}
+
+  pub fn current_el() -> u8 {
+    1
+  }
+
+  pub fn read_mmfr0() -> u64 {
+    0
+  }
+
+  // Keep simulated EL1 registers local to each host test thread.
+  macro_rules! register {
+    ($name:ident, $read:ident, $write:ident) => {
+      thread_local! {
+        static $name: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+      }
+      pub fn $read() -> u64 {
+        $name.get()
+      }
+      pub unsafe fn $write(value: u64) {
+        $name.set(value);
+      }
+    };
+  }
+
+  register!(MAIR, read_mair, write_mair);
+  register!(SCTLR, read_sctlr, write_sctlr);
+  register!(TCR, read_tcr, write_tcr);
+  register!(TTBR0, read_ttbr0, write_ttbr0);
+  register!(TTBR1, read_ttbr1, write_ttbr1);
+
   pub fn data_cache_enabled() -> bool {
     false
   }

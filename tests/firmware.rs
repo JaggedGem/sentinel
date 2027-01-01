@@ -1,7 +1,7 @@
 //! Compile the firmware modules against host peripherals. Never run boot assembly here.
 #![allow(dead_code, unfulfilled_lint_expectations)]
 
-#[path = "../apps/sentinel-os/src"]
+#[path = "os-src"]
 mod kernel {
   pub mod byte_size;
   pub mod console;
@@ -11,7 +11,7 @@ mod kernel {
 }
 use kernel::{memory, sync, time};
 
-#[path = "../apps/sentinel-os/src/arch/aarch64"]
+#[path = "os-src/arch/aarch64"]
 mod aarch64 {
   #[path = "exceptions/context.rs"]
   pub mod context;
@@ -24,7 +24,7 @@ mod arch {
 }
 use aarch64::cpuid;
 
-#[path = "../apps/sentinel-os/src/drivers"]
+#[path = "os-src/drivers"]
 mod drivers {
   pub mod bcm2835_irq;
   pub mod bcm2835_pm;
@@ -35,9 +35,9 @@ mod drivers {
   pub mod uart;
   pub use crate::machine::bcm2835_mailbox;
 }
-#[path = "../apps/sentinel-os/src/firmware/mod.rs"]
+#[path = "os-src/firmware/mod.rs"]
 mod firmware;
-#[path = "../apps/sentinel-os/src/platform/rpi3"]
+#[path = "os-src/platform/rpi3"]
 mod platform {
   pub mod hardware;
   pub mod memory;
@@ -57,16 +57,16 @@ mod platform {
   const VIDEOCORE_RAM_ALIAS: u32 = 0xc000_0000;
   pub fn init_uart_pins() {}
 }
-#[path = "../apps/sentinel-os/src/shell"]
+#[path = "os-src/shell"]
 mod shell {
   pub mod args;
   pub mod error;
   pub mod hardware;
 }
 
-#[path = "../apps/sentinel-chainloader/src/loader.rs"]
+#[path = "loader-src/loader.rs"]
 mod loader;
-#[path = "../apps/sentinel-chainloader/src/protocol.rs"]
+#[path = "loader-src/protocol.rs"]
 mod protocol;
 use drivers::uart;
 

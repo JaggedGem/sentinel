@@ -154,6 +154,15 @@ impl<'a> Shell<'a> {
       "Fetch an instruction from an unmapped page",
       |_| cpu::fault_execute(),
     ),
+    Command::simple(
+      "execute-never",
+      "Execute RET in writable, non-executable data",
+      |_| {
+        if let Err(message) = cpu::fault_execute_never() {
+          println!("{}", message);
+        }
+      },
+    ),
     Command::simple("permission", "Write to read-only kernel text", |_| {
       cpu::fault_permission()
     }),

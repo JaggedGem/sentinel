@@ -130,6 +130,11 @@ impl MappingAttributes {
 pub struct Descriptor(u64);
 
 impl Descriptor {
+  #[cfg(test)]
+  pub(super) fn raw(self) -> u64 {
+    self.0
+  }
+
   pub const fn invalid() -> Self {
     Self(0)
   }

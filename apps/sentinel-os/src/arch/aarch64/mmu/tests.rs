@@ -1,6 +1,8 @@
 use super::{
+  TranslationLevel::*,
   address::{TranslationAddress, TranslationAddressError},
-  descriptor::{AccessPermission::*, MemoryType::*, TranslationLevel::*, *},
+  attributes::MemoryType::*,
+  descriptor::{AccessPermission::*, *},
   mapper::{MappingError, TranslationError, TranslationMapper},
   pool::{PoolError, TranslationTablePool},
   table::{TranslationTable, TranslationTableError},
@@ -26,7 +28,9 @@ fn data() -> MappingAttributes {
 fn translation_indices_partition_the_address() {
   let v = va((2 << 30) | (17 << 21) | (311 << 12) | 0xabc);
   let t = TranslationAddress::new(v).unwrap();
-  assert_eq!(t.addr(), v);
+  let reconstructed =
+    (t.l1_index() << 30) | (t.l2_index() << 21) | (t.l3_index() << 12) | t.page_offset();
+  assert_eq!(va(reconstructed), v);
   assert_eq!((t.l1_index(), t.l2_index(), t.l3_index()), (2, 17, 311));
   assert_eq!((t.page_offset(), t.l2_block_offset()), (0xabc, 0x137abc));
   let last = TranslationAddress::new(va(0xffff_ffff)).unwrap();
@@ -299,22 +303,28 @@ fn validates_initial_mappings_across_blocks_and_pages() {
   for region in regions {
     m.identity_map(region, data()).unwrap();
   }
-  super::validate_initial_mappings(&m, regions);
+  for region in regions {
+    for offset in (0..region.size()).step_by(sentinel_layout::PAGE_SIZE) {
+      let addr = region.start().addr() + offset;
+      assert_eq!(m.translate(va(addr as usize)), Ok(pa(addr)));
+    }
+  }
 }
 
 #[test]
-#[should_panic(expected = "Invalid identity mapping")]
-fn rejects_missing_interior_page() {
+fn reports_missing_interior_page() {
   mapper!(m, 3);
   m.map_page(va(0), pa(0), data()).unwrap();
   m.map_page(va(0x2000), pa(0x2000), data()).unwrap();
-  super::validate_initial_mappings(&m, [MemoryRegion::from_size(pa(0), 0x3000).unwrap()]);
+  assert_eq!(
+    m.translate(va(0x1000)),
+    Err(TranslationError::UnmappedAddress)
+  );
 }
 
 #[test]
-#[should_panic(expected = "Invalid identity mapping")]
-fn rejects_non_identity_mapping() {
+fn translates_non_identity_mapping() {
   mapper!(m, 3);
   m.map_page(va(0), pa(0x1000), data()).unwrap();
-  super::validate_initial_mappings(&m, [MemoryRegion::from_size(pa(0), 0x1000).unwrap()]);
+  assert_eq!(m.translate(va(0)), Ok(pa(0x1000)));
 }

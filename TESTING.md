@@ -2,6 +2,8 @@
 
 Run commands from the repository root on x86-64 Linux. Start with the [Rust setup](README.md#set-up-the-toolchain). The host tests need a native linker, working Linux pseudo-terminals (`/dev/pts`), and the workspace Rust toolchain. They use temporary files and simulated devices. No Pi, USB adapter, root access, or SD card is required.
 
+The host tests use relative symlinks `tests/os-src` and `tests/loader-src` so Rust Analyzer resolves the shared firmware modules inside the test package. Keep symlinks enabled when checking out the repository.
+
 ## Run the Rust suite
 
 Install nextest once and run the workspace alias.
@@ -10,6 +12,8 @@ Install nextest once and run the workspace alias.
 cargo install cargo-nextest --locked
 cargo host-test
 ```
+
+Run the [abort decoder tests](tests/abort.rs) independently with `cargo test -p sentinel-tests --target host-tuple --test abort`. They use synthetic exception contexts to check fault codes, access types and FAR validity.
 
 The alias runs `cargo nextest run --workspace --target host-tuple`. The workspace defaults to the two firmware binaries, which have no Rust test harness. Cargo also defaults to bare-metal AArch64. Both flags matter. A bare `cargo test` will miss the host suite.
 

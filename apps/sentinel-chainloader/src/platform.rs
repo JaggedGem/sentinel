@@ -7,7 +7,7 @@
 
 // The chainloader only uses the UART, GPIO and system timer.
 #[allow(dead_code)]
-#[path = "../../sentinel-os/src/platform/rpi3/mmio.rs"]
+#[path = "pi_mmio.rs"]
 pub mod mmio;
 
 use sentinel_bitops::{BitField, BitOps, field_mask};
