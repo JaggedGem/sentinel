@@ -8,6 +8,8 @@ pub mod exceptions {
   pub fn save_and_disable_irq() -> bool {
     MASKED.replace(true)
   }
+  /// # Safety
+  /// Restore the mask saved by the matching interrupt disable operation.
   pub unsafe fn restore_irq_mask(masked: bool) {
     MASKED.set(masked);
   }
@@ -68,9 +70,13 @@ pub mod cpu {
   pub fn data_cache_enabled() -> bool {
     false
   }
+  /// # Safety
+  /// This stub must never be called. The mock data cache is disabled.
   pub unsafe fn clean_invalidate_data_cache_line(_: usize) {
     unreachable!()
   }
+  /// # Safety
+  /// This stub must never be called. The mock data cache is disabled.
   pub unsafe fn invalidate_data_cache_line(_: usize) {
     unreachable!()
   }
@@ -96,6 +102,8 @@ pub mod mmio {
   pub fn get(address: usize) -> u32 {
     REGISTERS.with_borrow(|regs| regs[&address])
   }
+  /// # Safety
+  /// Use a simulated register address. The mock never dereferences the pointer.
   pub unsafe fn read_volatile(ptr: *const u32) -> u32 {
     let address = ptr.addr();
     if address == UART_BASE {
@@ -110,6 +118,8 @@ pub mod mmio {
     }
     get(address)
   }
+  /// # Safety
+  /// Use a simulated register address. The mock never dereferences the pointer.
   pub unsafe fn write_volatile<T: Into<u32>>(ptr: *mut T, value: T) {
     let value = value.into();
     if ptr.addr() == UART_BASE {
@@ -130,6 +140,8 @@ pub mod bcm2835_mailbox {
   thread_local!(pub static REPLY: Cell<Handler> = const { Cell::new(|_|panic!("unexpected request")) });
   pub struct Mailbox;
   impl Mailbox {
+    /// # Safety
+    /// No additional requirements. The mock ignores the hardware configuration.
     pub const unsafe fn new(_: usize, _: u32, _: usize) -> Self {
       Self
     }

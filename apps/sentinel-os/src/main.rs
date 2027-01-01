@@ -25,6 +25,7 @@ use core::panic::PanicInfo;
 use core::ptr as mmio;
 use drivers::uart;
 
+use crate::arch::aarch64::cache;
 use crate::platform::memory::memory_map;
 #[cfg(feature = "rpi3")]
 use crate::platform::watchdog;
@@ -71,6 +72,7 @@ pub extern "C" fn kernel_main() -> ! {
 
   unsafe {
     mmu::init(&mem_layout, &mem_map);
+    cache::init();
   }
 
   init_interrupts();

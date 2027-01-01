@@ -84,6 +84,23 @@ pub fn invalidate_tlb() {
   }
 }
 
+/// Invalidates a data or unified cache line by set and way.
+///
+/// # Safety
+///
+/// The operand must identify a valid cache level, set and way.
+/// The cache line must not contain dirty data that needs
+/// to be preserved.
+#[inline]
+pub unsafe fn invalidate_dc(operand: u64) {
+  unsafe {
+    asm!(
+      "dc isw, {value}",
+      value = in(reg) operand,
+      options(nostack, preserves_flags)
+    );
+  }
+}
 // MRS reads a system register. The register name is part of the instruction,
 // so each reader must supply it at assembly time.
 macro_rules! system_register_reader {
@@ -112,6 +129,11 @@ system_register_reader!(read_mair, "MAIR_EL1");
 system_register_reader!(read_tcr, "TCR_EL1");
 system_register_reader!(read_ttbr0, "TTBR0_EL1");
 system_register_reader!(read_ttbr1, "TTBR1_EL1");
+system_register_reader!(read_clidr, "CLIDR_EL1");
+system_register_reader!(read_ccsidr, "CCSIDR_EL1");
+// Cortex-A53 CPUECTLR_EL1 requires the numeric encoding in LLVM assembly.
+#[cfg(feature = "rpi3")]
+system_register_reader!(read_cpuectlr, "S3_1_C15_C2_1");
 
 // MSR writes to a system register. The register name is part of the instruction,
 // so each writer must supply it at assembly time.
@@ -141,6 +163,9 @@ system_register_writer!(write_tcr, "TCR_EL1");
 system_register_writer!(write_ttbr0, "TTBR0_EL1");
 system_register_writer!(write_ttbr1, "TTBR1_EL1");
 system_register_writer!(write_sctlr, "SCTLR_EL1");
+system_register_writer!(write_csselr, "CSSELR_EL1");
+#[cfg(feature = "rpi3")]
+system_register_writer!(write_cpuectlr, "S3_1_C15_C2_1");
 
 #[cfg(feature = "rpi3")]
 pub fn data_cache_enabled() -> bool {

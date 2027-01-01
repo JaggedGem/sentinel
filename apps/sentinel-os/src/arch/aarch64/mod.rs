@@ -3,6 +3,7 @@
 //! References
 //! - [Kernel initialization order](../../main.rs#L51)
 
+pub mod cache;
 pub mod cpu;
 pub mod cpuid;
 pub mod exceptions;

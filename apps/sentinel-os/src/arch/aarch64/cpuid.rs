@@ -16,17 +16,21 @@ const MIDR_VARIANT: BitField = BitField::new(20, 4);
 const MIDR_ARCHITECTURE: BitField = BitField::new(16, 4);
 const MIDR_PART_NUMBER: BitField = BitField::new(4, 12);
 const MIDR_REVISION: BitField = BitField::new(0, 4);
+
 const MPIDR_AFF3: BitField = BitField::new(32, 8);
 const MPIDR_AFF2: BitField = BitField::new(16, 8);
 const MPIDR_AFF1: BitField = BitField::new(8, 8);
 const MPIDR_AFF0: BitField = BitField::new(0, 8);
+
 const PFR0_FP: BitField = BitField::new(16, 4);
 const PFR0_ADVSIMD: BitField = BitField::new(20, 4);
+
 pub(crate) const MMFR0_PARANGE: BitField = BitField::new(0, 4);
 const MMFR0_TGRAN4: BitField = BitField::new(28, 4);
 const MMFR0_TGRAN16: BitField = BitField::new(20, 4);
 const MMFR0_TGRAN64: BitField = BitField::new(24, 4);
 const MMFR0_ASID_BITS: BitField = BitField::new(4, 4);
+
 const ISAR0_AES: BitField = BitField::new(4, 4);
 const ISAR0_SHA2: BitField = BitField::new(12, 4);
 const ISAR0_SHA1: BitField = BitField::new(8, 4);
@@ -37,6 +41,18 @@ const ISAR0_SM4: BitField = BitField::new(40, 4);
 const SCTLR_MMU: u32 = 0;
 const SCTLR_DATA_CACHE: u32 = 2;
 const SCTLR_INSTRUCTION_CACHE: u32 = 12;
+
+const CLIDR_CACHE_LEVELS: usize = 7;
+const CLIDR_CACHE_TYPE_BITS: u32 = 3;
+const CLIDR_CACHE_TYPE_NONE: u64 = 0b000;
+const CLIDR_CACHE_TYPE_INSTRUCTION_ONLY: u64 = 0b001;
+const CLIDR_CACHE_TYPE_DATA_ONLY: u64 = 0b010;
+const CLIDR_CACHE_TYPE_SEPARATE: u64 = 0b011;
+const CLIDR_CACHE_TYPE_UNIFIED: u64 = 0b100;
+
+const CCSIDR_LINE_SIZE_BITS: BitField = BitField::new(0, 3);
+const CCSIDR_ASSOCIATIVITY_BITS: BitField = BitField::new(3, 10);
+const CCSIDR_NUM_SETS_BITS: BitField = BitField::new(13, 15);
 
 pub struct MIDRMeta {
   pub implementer: u64,
@@ -229,5 +245,54 @@ pub fn parse_sctlr(value: u64) -> SystemFeatures {
     mmu: value.get_bit::<SCTLR_MMU>(),
     data_cache: value.get_bit::<SCTLR_DATA_CACHE>(),
     instruction_cache: value.get_bit::<SCTLR_INSTRUCTION_CACHE>(),
+  }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum CacheType {
+  NoCache,
+  InstructionOnly,
+  DataOnly,
+  SeparateInsAndData,
+  UnifiedInsAndData,
+}
+
+/// Decode cache types from L1 through L7, preserving reserved encodings as None.
+pub fn parse_clidr(mut value: u64) -> [Option<CacheType>; CLIDR_CACHE_LEVELS] {
+  core::array::from_fn(|_| {
+    let cache_type = value.get_field::<0, CLIDR_CACHE_TYPE_BITS>();
+    value >>= CLIDR_CACHE_TYPE_BITS;
+    match cache_type {
+      CLIDR_CACHE_TYPE_NONE => Some(CacheType::NoCache),
+      CLIDR_CACHE_TYPE_INSTRUCTION_ONLY => Some(CacheType::InstructionOnly),
+      CLIDR_CACHE_TYPE_DATA_ONLY => Some(CacheType::DataOnly),
+      CLIDR_CACHE_TYPE_SEPARATE => Some(CacheType::SeparateInsAndData),
+      CLIDR_CACHE_TYPE_UNIFIED => Some(CacheType::UnifiedInsAndData),
+      _ => None,
+    }
+  })
+}
+
+#[derive(Debug, PartialEq, Eq, Clone, Copy)]
+pub struct CacheSize {
+  pub line_size: u64,
+  pub associativity: u64,
+  pub num_sets: u64,
+}
+
+/// Decodes the original `CCSIDR_EL1` layout. This assumes `FEAT_CCIDX` is absent
+/// because the extended format changes the associativity and set count fields.
+pub fn parse_ccsidr(value: u64) -> CacheSize {
+  let ls_field =
+    value.get_field::<{ CCSIDR_LINE_SIZE_BITS.offset }, { CCSIDR_LINE_SIZE_BITS.width }>();
+  let assoc_field =
+    value.get_field::<{ CCSIDR_ASSOCIATIVITY_BITS.offset }, { CCSIDR_ASSOCIATIVITY_BITS.width }>();
+  let ns_field =
+    value.get_field::<{ CCSIDR_NUM_SETS_BITS.offset }, { CCSIDR_NUM_SETS_BITS.width }>();
+
+  CacheSize {
+    line_size: (1 << (ls_field + 4)),
+    associativity: assoc_field + 1,
+    num_sets: ns_field + 1,
   }
 }

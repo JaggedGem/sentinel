@@ -151,6 +151,13 @@ pub fn check_configured_registers(t_table_addr: PhysAddr) -> bool {
     && read_ttbr1() == 0
 }
 
+/// Enables EL1 address translation.
+///
+/// # Safety
+///
+/// With interrupts masked and the MMU disabled, the caller must configure
+/// valid translation tables and memory attributes. The current code, stack,
+/// and live data must remain accessible at their current addresses.
 pub unsafe fn enable_mmu() {
   data_sync_barrier();
 

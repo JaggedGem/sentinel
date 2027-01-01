@@ -133,3 +133,22 @@ fn exception_vectors_and_syndrome_fields() {
     );
   }
 }
+
+#[test]
+fn clidr_decodes_three_bits_per_level_from_l1_to_l7() {
+  use CacheType::*;
+
+  assert_eq!(
+    parse_clidr(0b100_101_000_011_010_001_100),
+    [
+      Some(UnifiedInsAndData),
+      Some(InstructionOnly),
+      Some(DataOnly),
+      Some(SeparateInsAndData),
+      Some(NoCache),
+      None,
+      Some(UnifiedInsAndData),
+    ]
+  );
+  assert_eq!(parse_clidr(0b111_110)[..2], [None, None]);
+}
