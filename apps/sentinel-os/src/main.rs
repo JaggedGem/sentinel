@@ -78,11 +78,11 @@ pub extern "C" fn kernel_main() -> ! {
     cache::init();
   }
 
-  #[expect(unused, reason = "will be used for dynamic memory allocation")]
   // SAFETY: prepare returned this map and layout together and reserved the
   // metadata exclusively for the allocator. The MMU identity-mapped it as
   // writable RAM. This is the only initialization, before interrupts are enabled.
-  let mut frame_alloc = unsafe { pmm::init(&mem_map, pmm_layout) };
+  unsafe { pmm::init(&mem_map, pmm_layout) };
+  let stats = pmm::stats();
 
   init_interrupts();
 
@@ -99,17 +99,17 @@ pub extern "C" fn kernel_main() -> ! {
   println!(
     "Total memory: {} ({} frames)",
     ByteSize(mem_map.ram().size()),
-    frame_alloc.total_frames()
+    stats.total_frames
   );
   println!(
     "Usable memory: {} ({} frames)",
     ByteSize(mem_map.usable_size()),
-    frame_alloc.unallocated_frames()
+    stats.unallocated_frames
   );
   println!(
     "Reserved memory: {} ({} frames)\n",
     ByteSize(mem_map.unavailable_size()),
-    frame_alloc.reserved_frames()
+    stats.reserved_frames
   );
 
   let mut shell = Shell::new(&clock);

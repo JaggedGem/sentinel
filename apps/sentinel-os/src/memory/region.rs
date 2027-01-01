@@ -58,7 +58,6 @@ impl MemoryRegion {
     addr >= self.start && addr < self.end
   }
 
-  #[expect(dead_code, reason = "Detects overlapping ranges before mapping")]
   pub fn overlaps(self, other: Self) -> bool {
     self.start < other.end && other.start < self.end
   }

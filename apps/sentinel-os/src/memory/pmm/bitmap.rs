@@ -1,5 +1,3 @@
-#![expect(dead_code, reason = "will be used by the pmm")]
-
 use sentinel_bitops::{BitOps, field_mask};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

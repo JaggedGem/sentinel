@@ -1,5 +1,3 @@
-#![expect(dead_code, reason = "will be used by the pmm")]
-
 use sentinel_layout::PAGE_SIZE;
 
 use crate::memory::{

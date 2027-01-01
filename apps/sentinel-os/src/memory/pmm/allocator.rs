@@ -72,7 +72,6 @@ pub struct AllocatedFrame {
   frame: PhysFrame,
 }
 
-#[expect(dead_code, reason = "will be used for integration")]
 impl AllocatedFrame {
   pub fn frame(&self) -> PhysFrame {
     self.frame
@@ -85,7 +84,6 @@ pub struct AllocatedFrameRun {
   count: NonZeroUsize,
 }
 
-#[expect(dead_code, reason = "will be used for integration")]
 impl AllocatedFrameRun {
   pub fn start_frame(&self) -> PhysFrame {
     self.start
@@ -112,14 +110,20 @@ enum FrameRunStatus {
   Used(usize),
 }
 
-#[expect(dead_code, reason = "will be used for actual implementation")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PmmStats {
+  pub total_frames: usize,
+  pub reserved_frames: usize,
+  pub allocated_frames: usize,
+  pub unallocated_frames: usize,
+}
+
 pub struct FrameAllocator<'a> {
   managed_region: MemoryRegion,
   eligible: Bitmap<'a>,
   used: Bitmap<'a>,
 }
 
-#[expect(dead_code, reason = "will be used for integration")]
 impl<'a> FrameAllocator<'a> {
   fn frame_to_index(&self, frame: PhysFrame) -> Option<usize> {
     if !self.managed_region.overlaps(frame.region().ok()?) {
@@ -220,9 +224,9 @@ impl<'a> FrameAllocator<'a> {
           .ok_or(FrameAllocatorError::OutOfMemory)?;
 
         let frames = (offset as u128 + 1) / PAGE_SIZE as u128;
-        frames.min(self.total_frames() as u128) as usize
+        frames.min(self.stats().total_frames as u128) as usize
       }
-      None => self.total_frames(),
+      None => self.stats().total_frames,
     };
     let last_start = limit
       .checked_sub(count.get())
@@ -269,19 +273,13 @@ impl<'a> FrameAllocator<'a> {
     Ok(())
   }
 
-  pub fn total_frames(&self) -> usize {
-    self.used.len()
-  }
-
-  pub fn reserved_frames(&self) -> usize {
-    self.eligible.count_clear()
-  }
-
-  pub fn allocated_frames(&self) -> usize {
-    self.used.count_set() - self.reserved_frames()
-  }
-
-  pub fn unallocated_frames(&self) -> usize {
-    self.used.count_clear()
+  pub fn stats(&self) -> PmmStats {
+    let reserved = self.eligible.count_clear();
+    PmmStats {
+      total_frames: self.used.len(),
+      reserved_frames: reserved,
+      allocated_frames: self.used.count_set() - reserved,
+      unallocated_frames: self.used.count_clear(),
+    }
   }
 }
