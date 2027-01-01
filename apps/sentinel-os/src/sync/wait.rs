@@ -1,3 +1,11 @@
+//! Sleep until a condition succeeds, a deadline expires or the watchdog needs service. Wait
+//! for interrupt (WFI) can wake for unrelated interrupts, so every wakeup rechecks the
+//! condition.
+//!
+//! References
+//! - [Alarm replacement](../time/alarm.rs#L17)
+//! - [Watchdog feed schedule](../platform/rpi3/watchdog.rs#L91)
+
 use core::cmp::min;
 
 use crate::{

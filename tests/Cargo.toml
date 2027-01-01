@@ -1,0 +1,22 @@
+[package]
+name = "sentinel-tests"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[[test]]
+name = "firmware"
+path = "firmware.rs"
+
+[dev-dependencies]
+sentinel-bitops.workspace = true
+sentinel-layout.workspace = true
+pretty_assertions.workspace = true
+
+[features]
+default = ["qemu-virt"]
+qemu-virt = []
+
+[[test]]
+name = "abort"
+path = "abort.rs"

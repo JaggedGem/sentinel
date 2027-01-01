@@ -1,5 +1,14 @@
+//! Edit printable ASCII input in place. Carriage return or newline ends a line. Backspace
+//! and delete erase the previous byte.
+//!
+//! References
+//! - [Serial receive queue](drivers/uart.rs#L166)
+//! - [Shell input loop](shell/mod.rs#L167)
+
 use crate::drivers::uart;
 
+/// Return the stored length without the terminator. When full, the buffer
+/// still accepts editing keys so the caller can correct the last character.
 pub fn read_line(buffer: &mut [u8]) -> usize {
   let mut len = 0;
 

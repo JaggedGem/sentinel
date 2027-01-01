@@ -1,3 +1,10 @@
+//! Read linker symbol addresses as section boundaries. Writable memory extends through
+//! zero-initialized storage and the boot stack.
+//!
+//! References
+//! - [Pi kernel sections](../../linker/rpi3.ld#L13)
+//! - [QEMU kernel sections](../../linker/qemu-virt.ld#L13)
+
 use crate::memory::{
   address::{MemoryAddress, PhysAddr},
   region::MemoryRegion,
@@ -15,11 +22,8 @@ unsafe extern "C" {
 
 pub struct KernelLayout {
   image: MemoryRegion,
-  #[expect(dead_code, reason = "Records bounds for executable page mappings")]
   text: MemoryRegion,
-  #[expect(dead_code, reason = "Records bounds for read-only page mappings")]
   rodata: MemoryRegion,
-  #[expect(dead_code, reason = "Records bounds for writable page mappings")]
   writable: MemoryRegion,
 }
 
@@ -69,17 +73,14 @@ impl KernelLayout {
     self.image
   }
 
-  #[expect(dead_code, reason = "Exposes the executable text range for MMU setup")]
   pub fn text(&self) -> MemoryRegion {
     self.text
   }
 
-  #[expect(dead_code, reason = "Exposes the read-only data range for MMU setup")]
   pub fn rodata(&self) -> MemoryRegion {
     self.rodata
   }
 
-  #[expect(dead_code, reason = "Exposes the writable data range for MMU setup")]
   pub fn writable(&self) -> MemoryRegion {
     self.writable
   }

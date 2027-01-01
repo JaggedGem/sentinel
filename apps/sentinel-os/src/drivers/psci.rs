@@ -1,3 +1,12 @@
+//! Power State Coordination Interface (PSCI) calls through the hypervisor call (HVC)
+//! instruction. Register x0 carries the function identifier on entry and the result on
+//! return.
+//!
+//! References
+//! - [Arm PSCI 1.3 §§5–5.1.1, hypervisor calls and PSCI_VERSION encoding](https://documentation-service.arm.com/static/6703a8b8d7e4b739d817e10d#page=29)
+//! - [Arm PSCI 1.3 §5.1.9, SYSTEM_OFF](https://documentation-service.arm.com/static/6703a8b8d7e4b739d817e10d#page=37)
+//! - [Arm PSCI 1.3 §5.1.11, SYSTEM_RESET](https://documentation-service.arm.com/static/6703a8b8d7e4b739d817e10d#page=39)
+
 use core::arch::asm;
 
 const PSCI_VERSION: u32 = 0x8400_0000;

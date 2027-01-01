@@ -1,3 +1,10 @@
+//! Halt parks the processor with the watchdog disabled. Shutdown requests firmware halt
+//! through a watchdog reset.
+//!
+//! References
+//! - [Linux v6.12, Firmware halt sequence](https://github.com/torvalds/linux/blob/v6.12/drivers/watchdog/bcm2835_wdt.c#L153-L178)
+//! - [Reset policy](watchdog.rs#L211)
+
 use crate::{
   arch::aarch64::cpu::{self, data_sync_barrier, mask_exceptions},
   drivers::uart,

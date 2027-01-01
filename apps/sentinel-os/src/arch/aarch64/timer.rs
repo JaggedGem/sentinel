@@ -1,8 +1,20 @@
+//! Use the physical architectural timer. CNTFRQ reports ticks per second, CNTPCT reads the
+//! counter and CNTP_CVAL holds an absolute comparison value.
+//!
+//! References
+//! - [Arm Generic Timer §3.2, physical timer register names](https://developer.arm.com/-/media/Arm%20Developer%20Community/PDF/Learn%20the%20Architecture/Generic%20Timer.pdf#page=8)
+//! - [Arm Generic Timer §3.3, comparator and control bits](https://developer.arm.com/-/media/Arm%20Developer%20Community/PDF/Learn%20the%20Architecture/Generic%20Timer.pdf#page=9)
+
+use sentinel_bitops::BitOps;
+
 use core::arch::asm;
 
-const ENABLE: u64 = 1 << 0;
-const IMASK: u64 = 1 << 1;
-const ISTATUS: u64 = 1 << 2;
+// CNTP_CTL controls the physical timer. IMASK suppresses interrupt
+// delivery while ISTATUS reports whether the enabled timer has expired.
+const ENABLE: u64 = sentinel_bitops::bit_mask!(u64, 0);
+const IMASK_INDEX: u32 = 1;
+const IMASK: u64 = sentinel_bitops::bit_mask!(u64, IMASK_INDEX);
+const ISTATUS: u64 = sentinel_bitops::bit_mask!(u64, 2);
 
 #[inline]
 pub fn frequency() -> u64 {
@@ -77,9 +89,7 @@ fn write_control(value: u64) {
 pub fn enable(interrupt_enabled: bool) {
   let mut control = ENABLE;
 
-  if !interrupt_enabled {
-    control |= IMASK;
-  }
+  control.write_bit::<IMASK_INDEX>(!interrupt_enabled);
 
   write_control(control);
 }
@@ -91,5 +101,5 @@ pub fn disable() {
 pub fn is_expired() -> bool {
   let control = read_control();
 
-  control & ENABLE != 0 && control & ISTATUS != 0
+  control.has_all(ENABLE | ISTATUS)
 }

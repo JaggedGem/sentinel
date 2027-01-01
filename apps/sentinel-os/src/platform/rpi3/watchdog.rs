@@ -1,3 +1,10 @@
+//! Only foreground progress reloads the watchdog. A working interrupt handler must not hide
+//! a stalled shell. Service deadlines use architectural counter ticks.
+//!
+//! References
+//! - [Linux v6.12, Watchdog reset and reload](https://github.com/torvalds/linux/blob/v6.12/drivers/watchdog/bcm2835_wdt.c#L27-L116)
+//! - [Wait deadline selection](../../sync/wait.rs#L31)
+
 use core::time::Duration;
 
 use crate::{

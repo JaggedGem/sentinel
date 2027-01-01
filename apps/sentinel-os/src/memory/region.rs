@@ -1,3 +1,9 @@
+//! A nonempty physical byte range includes its start and excludes its end. Adjacent ranges
+//! share a boundary without overlapping.
+//!
+//! References
+//! - [Reservation traversal](map.rs#L131)
+
 use crate::memory::address::{MemoryAddress, PhysAddr};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -48,7 +54,6 @@ impl MemoryRegion {
     self.end.addr() - self.start.addr()
   }
 
-  #[expect(dead_code, reason = "Checks region bounds during address mapping")]
   pub fn contains(self, addr: PhysAddr) -> bool {
     addr >= self.start && addr < self.end
   }
@@ -70,6 +75,8 @@ impl MemoryRegion {
     self.end
   }
 
+  /// Return the parts of this region below and above the removed range.
+  /// For disjoint ranges, the side indicates where the entire region lies.
   pub fn subtract(self, other: Self) -> SubtractResult {
     let Some(intersection) = self.intersection(other) else {
       return if self.end <= other.start {

@@ -1,3 +1,10 @@
+//! Generate constants.ld from the shared address definitions and pass the selected script
+//! to the linker.
+//!
+//! References
+//! - [Shared address constants](../../crates/sentinel-layout/constants.rs#L10)
+//! - [Linker INCLUDE command](https://sourceware.org/binutils/docs/ld/File-Commands.html)
+
 use std::{env, fs, path::PathBuf};
 
 use sentinel_layout::{KERNEL_LOAD_ADDRESS, PAGE_SIZE, QEMU_RAM_BASE};

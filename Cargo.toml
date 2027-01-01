@@ -1,6 +1,11 @@
+# The default build covers the two firmware binaries. The deployment tool runs on Linux.
+#
+# References
+# - [Build and run](README.md#build-and-run)
+
 [workspace]
 resolver = "3"
-members = ["apps/sentinel-chainloader", "apps/sentinel-os", "crates/sentinel-layout", "tools/sentinel-deploy"]
+members = ["tests", "apps/sentinel-chainloader", "apps/sentinel-os", "crates/sentinel-bitops", "crates/sentinel-layout", "tools/sentinel-deploy"]
 default-members = ["apps/sentinel-chainloader", "apps/sentinel-os"]
 
 [workspace.package]
@@ -8,4 +13,6 @@ version = "0.1.0"
 edition = "2024"
 
 [workspace.dependencies]
+sentinel-bitops = { path = "crates/sentinel-bitops" }
 sentinel-layout = { path = "crates/sentinel-layout" }
+pretty_assertions = "1.4"

@@ -1,21 +1,28 @@
+//! Use the Arm share of random-access memory (RAM) reported by firmware. The installed
+//! capacity also includes memory reserved for VideoCore.
+//!
+//! References
+//! - [Get ARM memory tag](https://github.com/raspberrypi/firmware/wiki/Mailbox-property-interface#get-arm-memory)
+//! - [Kernel section bounds](../../memory/layout.rs#L34)
+
 use core::fmt;
 
 use crate::{
-  firmware,
+  firmware::rpi_property::PropertyError,
   memory::{
     self,
     address::{MemoryAddress, PhysAddr},
     layout::KernelLayout,
     map::{MemoryMap, MemoryMapBuilder, MemoryMapError, ReservationKind},
-    region::MemoryRegion,
+    region::{MemoryRegion, RangeError},
   },
-  platform::{PERIPHERAL_BASE, hardware},
+  platform::{hardware, mmio},
   time::Clock,
 };
 
 pub enum MemoryError {
-  Firmware(firmware::rpi_property::Error),
-  InvalidRegion(memory::region::RangeError),
+  Firmware(PropertyError),
+  InvalidRegion(RangeError),
   OutsideRamBounds,
   MemoryMap(MemoryMapError),
 }
@@ -31,8 +38,8 @@ impl fmt::Debug for MemoryError {
   }
 }
 
-impl From<firmware::rpi_property::Error> for MemoryError {
-  fn from(value: firmware::rpi_property::Error) -> Self {
+impl From<PropertyError> for MemoryError {
+  fn from(value: PropertyError) -> Self {
     Self::Firmware(value)
   }
 }
@@ -54,7 +61,7 @@ pub fn ram_region(clock: &Clock) -> Result<MemoryRegion, MemoryError> {
   let base = PhysAddr::new(ram_meta.base as u64);
 
   let region = MemoryRegion::from_size(base, ram_meta.size_bytes as u64)?;
-  let peripheral_base = PhysAddr::new(PERIPHERAL_BASE as u64);
+  let peripheral_base = PhysAddr::new(mmio::PERIPHERAL_BASE as u64);
 
   if region.end() > peripheral_base {
     return Err(MemoryError::OutsideRamBounds);
@@ -73,4 +80,21 @@ pub fn memory_map(layout: &KernelLayout, clock: &Clock) -> Result<MemoryMap, Mem
   builder.reserve(layout.image(), ReservationKind::Kernel)?;
 
   Ok(builder.finalize())
+}
+
+/// Pages containing the registers accessed by the Pi drivers.
+pub fn mmio_regions() -> impl Iterator<Item = MemoryRegion> {
+  [
+    mmio::SYSTEM_TIMER_BASE,
+    mmio::IRQ_BASE, // The mailbox shares this page.
+    mmio::PM_BASE,
+    mmio::GPIO_BASE,
+    mmio::UART_BASE,
+    mmio::LOCAL_BASE,
+  ]
+  .into_iter()
+  .map(|base| {
+    MemoryRegion::from_size(PhysAddr::new(base as u64), memory::PAGE_SIZE as u64)
+      .expect("Invalid MMIO page")
+  })
 }

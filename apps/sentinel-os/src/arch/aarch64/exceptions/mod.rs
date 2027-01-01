@@ -1,3 +1,18 @@
+//! Install the vector base address register (VBAR) and decode the exception syndrome
+//! register (ESR). EC is the exception class and ISS the instruction-specific syndrome.
+//!
+//! References
+//! - [Cortex-A53 §4.3.57, exception syndrome fields (ESR_EL1)](https://documentation-service.arm.com/static/5e907590c8052b1608761100#page=158)
+//! - [Saved registers and vector slots](vectors.s#L78)
+
+mod abort;
+mod context;
+
+pub use abort::MemoryFault;
+pub use context::*;
+
+use sentinel_bitops::BitOps;
+
 use core::arch::{asm, global_asm};
 
 use crate::{
@@ -6,7 +21,11 @@ use crate::{
   println,
 };
 
-global_asm!(include_str!("vectors.s"), options(raw));
+// DAIF masks debug, asynchronous error, interrupt request (IRQ) and fast
+// interrupt request (FIQ) exceptions. DAIFSet/Clr use a four-bit immediate,
+// so the I bit at register position 7 is bit 1 in the instruction.
+const DAIF_IRQ_MASK_INDEX: u32 = 7;
+global_asm!(include_str!("../vectors.s"), options(raw));
 
 unsafe extern "C" {
   static __exception_vectors: u8;
@@ -69,7 +88,7 @@ pub fn irq_is_masked() -> bool {
     asm!("mrs {daif}, daif", daif = out(reg) daif, options(nostack, preserves_flags));
   }
 
-  daif & (1 << 7) != 0
+  daif.get_bit::<DAIF_IRQ_MASK_INDEX>()
 }
 
 #[inline]
@@ -130,8 +149,13 @@ fn fatal_exception(message: &str, ctx: &ExceptionContext) -> ! {
       println!();
       println!("Exception syndrome:");
       println!("  EC:  {:#04x}", ec);
-      println!("  Class: {}", ctx.exception_class_name());
+      println!("  Class: {}", ctx.exception_class());
       println!("  ISS: {:#010x}", ctx.iss());
+      if matches!(ctx.kind(), ExceptionKind::Synchronous)
+        && let Some(fault) = MemoryFault::decode(ctx)
+      {
+        crate::print_memory_fault(&fault);
+      }
     }
     _ => {}
   }
@@ -149,95 +173,4 @@ fn fatal_exception(message: &str, ctx: &ExceptionContext) -> ! {
   uart::flush();
 
   halt()
-}
-
-#[derive(Debug)]
-#[repr(C, align(16))]
-pub struct ExceptionContext {
-  pub registers: [u64; 31],
-
-  pub vector: u64,
-
-  pub esr: u64,
-  pub elr: u64,
-  pub spsr: u64,
-  pub far: u64,
-}
-
-const _: () = {
-  use core::mem::{align_of, offset_of, size_of};
-
-  assert!(size_of::<ExceptionContext>() == 288);
-  assert!(align_of::<ExceptionContext>() == 16);
-
-  assert!(offset_of!(ExceptionContext, registers) == 0);
-  assert!(offset_of!(ExceptionContext, vector) == 248);
-  assert!(offset_of!(ExceptionContext, esr) == 256);
-  assert!(offset_of!(ExceptionContext, elr) == 264);
-  assert!(offset_of!(ExceptionContext, spsr) == 272);
-  assert!(offset_of!(ExceptionContext, far) == 280);
-};
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ExceptionKind {
-  Synchronous,
-  Irq,
-  Fiq,
-  SError,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ExceptionSource {
-  CurrentElSp0,
-  CurrentElSpx,
-  LowerElAArch64,
-  LowerElAArch32,
-}
-
-impl ExceptionContext {
-  pub fn kind(&self) -> ExceptionKind {
-    match self.vector % 4 {
-      0 => ExceptionKind::Synchronous,
-      1 => ExceptionKind::Irq,
-      2 => ExceptionKind::Fiq,
-      3 => ExceptionKind::SError,
-      _ => unreachable!(),
-    }
-  }
-
-  pub fn source(&self) -> ExceptionSource {
-    match self.vector / 4 {
-      0 => ExceptionSource::CurrentElSp0,
-      1 => ExceptionSource::CurrentElSpx,
-      2 => ExceptionSource::LowerElAArch64,
-      3 => ExceptionSource::LowerElAArch32,
-      _ => unreachable!(),
-    }
-  }
-
-  pub fn ec(&self) -> u8 {
-    ((self.esr >> 26) & 0x3F) as u8
-  }
-
-  pub fn exception_class_name(&self) -> &'static str {
-    match self.ec() {
-      0x00 => "Unknown reason",
-      0x01 => "Trapped WFI/WFE",
-      0x15 => "Supervisor call",
-      0x18 => "Trapped system register access",
-      0x20 => "Instruction abort from lower EL",
-      0x21 => "Instruction abort from current EL",
-      0x22 => "PC alignment fault",
-      0x24 => "Data abort from lower EL",
-      0x25 => "Data abort from current EL",
-      0x26 => "SP alignment fault",
-      0x2F => "SError",
-      0x3C => "Breakpoint instruction",
-      _ => "Unhandled exception class",
-    }
-  }
-
-  pub fn iss(&self) -> u32 {
-    (self.esr & 0x01FF_FFFF) as u32
-  }
 }
