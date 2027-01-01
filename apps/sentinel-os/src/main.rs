@@ -26,6 +26,7 @@ use core::ptr as mmio;
 use drivers::uart;
 
 use crate::arch::aarch64::cache;
+use crate::memory::pmm;
 use crate::platform::memory::memory_map;
 #[cfg(feature = "rpi3")]
 use crate::platform::watchdog;
@@ -70,10 +71,18 @@ pub extern "C" fn kernel_main() -> ! {
   )
   .expect("Failed to generate a valid memory map");
 
+  let (mem_map, pmm_layout) = pmm::prepare(mem_map);
+
   unsafe {
     mmu::init(&mem_layout, &mem_map);
     cache::init();
   }
+
+  #[expect(unused, reason = "will be used for dynamic memory allocation")]
+  // SAFETY: prepare returned this map and layout together and reserved the
+  // metadata exclusively for the allocator. The MMU identity-mapped it as
+  // writable RAM. This is the only initialization, before interrupts are enabled.
+  let frame_alloc = unsafe { pmm::init(&mem_map, pmm_layout) };
 
   init_interrupts();
 

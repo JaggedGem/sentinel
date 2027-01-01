@@ -26,7 +26,6 @@ pub enum ReservationKind {
   Kernel,
   #[expect(dead_code, reason = "Identifies RAM reserved for MMU page tables")]
   PageTables,
-  #[expect(dead_code, reason = "Marks RAM reserved for page allocator metadata")]
   AllocatorMetadata,
   #[expect(dead_code, reason = "Identifies RAM reserved for platform firmware")]
   Firmware,

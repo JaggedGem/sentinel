@@ -10,7 +10,6 @@ use crate::memory::{
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PmmLayoutError {
-  NoManagedFrames,
   MetadataSizeOverflow,
   InsufficientContiguousMemory { required_bytes: usize },
   ReservationFailed(MemoryMapError),
