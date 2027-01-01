@@ -104,7 +104,7 @@ pub extern "C" fn kernel_main() -> ! {
   println!(
     "Usable memory: {} ({} frames)",
     ByteSize(mem_map.usable_size()),
-    frame_alloc.free_frames()
+    frame_alloc.unallocated_frames()
   );
   println!(
     "Reserved memory: {} ({} frames)\n",
