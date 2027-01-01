@@ -49,7 +49,9 @@ pub unsafe fn init(
   let (eligible, used) = slice.split_at_mut(words_per_bitmap);
 
   let mut eligible = Bitmap::new(eligible, layout.frame_count())?;
-  let used = Bitmap::new(used, layout.frame_count())?;
+  let mut used = Bitmap::new(used, layout.frame_count())?;
+
+  used.fill(true);
 
   let base = layout.managed_region().start().addr();
 
@@ -58,6 +60,7 @@ pub unsafe fn init(
     let end = (region.end().addr() - base) as usize / PAGE_SIZE;
 
     eligible.fill_range(start..end, true)?;
+    used.fill_range(start..end, false)?;
   }
 
   let allocator = FrameAllocator {
