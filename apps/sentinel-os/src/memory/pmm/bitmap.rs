@@ -32,6 +32,10 @@ impl<'a> Bitmap<'a> {
     })
   }
 
+  pub fn fill(&mut self, value: bool) {
+    self.words.fill(if value { u64::MAX } else { 0 });
+  }
+
   pub fn len(&self) -> usize {
     self.bit_count
   }
