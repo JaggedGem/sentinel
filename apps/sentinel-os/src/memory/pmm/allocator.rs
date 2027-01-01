@@ -144,11 +144,11 @@ impl<'a> FrameAllocator<'a> {
   }
 
   pub fn reserved_frames(&self) -> usize {
-    self.eligible.count_set()
+    self.eligible.count_clear()
   }
 
   pub fn allocated_frames(&self) -> usize {
-    self.used.count_set()
+    self.used.count_set() - self.reserved_frames()
   }
 
   pub fn free_frames(&self) -> usize {
