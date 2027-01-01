@@ -4,6 +4,7 @@ use sentinel_layout::PAGE_SIZE;
 
 use crate::memory::{
   address::MemoryAddress,
+  frame::PhysFrame,
   map::MemoryMap,
   pmm::{
     bitmap::{Bitmap, BitmapError},
@@ -15,19 +16,13 @@ use crate::memory::{
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FrameAllocatorError {
   Bitmap(BitmapError),
+  OutOfMemory,
 }
 
 impl From<BitmapError> for FrameAllocatorError {
   fn from(value: BitmapError) -> Self {
     Self::Bitmap(value)
   }
-}
-
-#[expect(dead_code, reason = "will be used for actual implementation")]
-pub struct FrameAllocator<'a> {
-  managed_region: MemoryRegion,
-  eligible: Bitmap<'a>,
-  used: Bitmap<'a>,
 }
 
 pub unsafe fn init(
@@ -70,4 +65,93 @@ pub unsafe fn init(
   };
 
   Ok(allocator)
+}
+
+#[must_use]
+pub struct AllocatedFrame {
+  frame: PhysFrame,
+}
+
+#[expect(dead_code, reason = "will be used for integration")]
+impl AllocatedFrame {
+  pub fn frame(&self) -> PhysFrame {
+    self.frame
+  }
+}
+
+#[expect(dead_code, reason = "will be used for actual implementation")]
+pub struct FrameAllocator<'a> {
+  managed_region: MemoryRegion,
+  eligible: Bitmap<'a>,
+  used: Bitmap<'a>,
+}
+
+#[expect(dead_code, reason = "will be used for integration")]
+impl<'a> FrameAllocator<'a> {
+  fn frame_to_index(&self, frame: PhysFrame) -> Option<usize> {
+    if !self.managed_region.overlaps(frame.region().ok()?) {
+      return None;
+    }
+
+    let base = self.managed_region.start();
+    let frame_offset = frame.start_address().addr() - base.addr();
+
+    (frame_offset as usize).checked_div(PAGE_SIZE)
+  }
+
+  fn index_to_frame(&self, index: usize) -> Option<PhysFrame> {
+    if index >= self.eligible.len() {
+      return None;
+    }
+
+    let base = self.managed_region.start();
+    let frame_offset = index.checked_mul(PAGE_SIZE)?;
+    let start = base.checked_add(frame_offset as u64)?;
+
+    PhysFrame::new(start).ok()
+  }
+
+  pub fn allocate_frame(&mut self) -> Result<AllocatedFrame, FrameAllocatorError> {
+    let first_clr = self
+      .used
+      .find_first_clear()
+      .ok_or(FrameAllocatorError::OutOfMemory)?;
+
+    let frame = self
+      .index_to_frame(first_clr)
+      .expect("bitmap index must correspond to a managed physical frame");
+
+    self.used.set(first_clr)?;
+
+    Ok(AllocatedFrame { frame })
+  }
+
+  pub fn free_frame(&mut self, frame: AllocatedFrame) -> Result<(), FrameAllocatorError> {
+    let index = self
+      .frame_to_index(frame.frame)
+      .expect("allocated frame must belong to the managed region");
+
+    debug_assert!(self.eligible.get(index)?);
+    debug_assert!(self.used.get(index)?);
+
+    self.used.clear(index)?;
+
+    Ok(())
+  }
+
+  pub fn total_frames(&self) -> usize {
+    self.used.len()
+  }
+
+  pub fn reserved_frames(&self) -> usize {
+    self.eligible.count_set()
+  }
+
+  pub fn allocated_frames(&self) -> usize {
+    self.used.count_set()
+  }
+
+  pub fn free_frames(&self) -> usize {
+    self.used.count_clear()
+  }
 }

@@ -82,7 +82,7 @@ pub extern "C" fn kernel_main() -> ! {
   // SAFETY: prepare returned this map and layout together and reserved the
   // metadata exclusively for the allocator. The MMU identity-mapped it as
   // writable RAM. This is the only initialization, before interrupts are enabled.
-  let frame_alloc = unsafe { pmm::init(&mem_map, pmm_layout) };
+  let mut frame_alloc = unsafe { pmm::init(&mem_map, pmm_layout) };
 
   init_interrupts();
 
@@ -95,12 +95,21 @@ pub extern "C" fn kernel_main() -> ! {
   println!("Kernel version: {}", env!("CARGO_PKG_VERSION"));
   println!("Timer frequency: {} Hz", clock.frequency());
 
-  println!("\nMemory map:");
-  println!("Total memory: {}", ByteSize(mem_map.ram().size()));
-  println!("Usable memory: {}", ByteSize(mem_map.usable_size()));
+  println!("\nMemory information:");
   println!(
-    "Reserved memory: {}\n",
-    ByteSize(mem_map.unavailable_size())
+    "Total memory: {} ({} frames)",
+    ByteSize(mem_map.ram().size()),
+    frame_alloc.total_frames()
+  );
+  println!(
+    "Usable memory: {} ({} frames)",
+    ByteSize(mem_map.usable_size()),
+    frame_alloc.free_frames()
+  );
+  println!(
+    "Reserved memory: {} ({} frames)\n",
+    ByteSize(mem_map.unavailable_size()),
+    frame_alloc.reserved_frames()
   );
 
   let mut shell = Shell::new(&clock);
