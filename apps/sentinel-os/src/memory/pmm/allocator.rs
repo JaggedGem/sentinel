@@ -224,9 +224,9 @@ impl<'a> FrameAllocator<'a> {
           .ok_or(FrameAllocatorError::OutOfMemory)?;
 
         let frames = (offset as u128 + 1) / PAGE_SIZE as u128;
-        frames.min(self.stats().total_frames as u128) as usize
+        frames.min(self.used.len() as u128) as usize
       }
-      None => self.stats().total_frames,
+      None => self.used.len(),
     };
     let last_start = limit
       .checked_sub(count.get())
