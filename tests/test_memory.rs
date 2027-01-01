@@ -178,7 +178,7 @@ fn reservations_sorted_and_counted_once() {
     [region(0x1000, 0x3000), region(0x5000, 0x8000)]
   );
   assert_eq!(
-    (map.total_size(), map.usable_size(), map.unavailable_size()),
+    (map.ram().size(), map.usable_size(), map.unavailable_size()),
     (0x9000, 0x5000, 0x4000)
   );
 }

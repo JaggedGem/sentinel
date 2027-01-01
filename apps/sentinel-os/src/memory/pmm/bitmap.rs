@@ -1,5 +1,3 @@
-#![expect(dead_code, reason = "will be used by the pmm")]
-
 use sentinel_bitops::{BitOps, field_mask};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -30,6 +28,10 @@ impl<'a> Bitmap<'a> {
       words: &mut words[..required],
       bit_count,
     })
+  }
+
+  pub fn fill(&mut self, value: bool) {
+    self.words.fill(if value { u64::MAX } else { 0 });
   }
 
   pub fn len(&self) -> usize {

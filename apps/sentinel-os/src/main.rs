@@ -26,6 +26,7 @@ use core::ptr as mmio;
 use drivers::uart;
 
 use crate::arch::aarch64::cache;
+use crate::memory::pmm;
 use crate::platform::memory::memory_map;
 #[cfg(feature = "rpi3")]
 use crate::platform::watchdog;
@@ -70,10 +71,18 @@ pub extern "C" fn kernel_main() -> ! {
   )
   .expect("Failed to generate a valid memory map");
 
+  let (mem_map, pmm_layout) = pmm::prepare(mem_map);
+
   unsafe {
     mmu::init(&mem_layout, &mem_map);
     cache::init();
   }
+
+  // SAFETY: prepare returned this map and layout together and reserved the
+  // metadata exclusively for the allocator. The MMU identity-mapped it as
+  // writable RAM. This is the only initialization, before interrupts are enabled.
+  unsafe { pmm::init(&mem_map, pmm_layout) };
+  let stats = pmm::stats();
 
   init_interrupts();
 
@@ -86,12 +95,21 @@ pub extern "C" fn kernel_main() -> ! {
   println!("Kernel version: {}", env!("CARGO_PKG_VERSION"));
   println!("Timer frequency: {} Hz", clock.frequency());
 
-  println!("\nMemory map:");
-  println!("Total memory: {}", ByteSize(mem_map.ram().size()));
-  println!("Usable memory: {}", ByteSize(mem_map.usable_size()));
+  println!("\nMemory information:");
   println!(
-    "Reserved memory: {}\n",
-    ByteSize(mem_map.unavailable_size())
+    "Total memory: {} ({} frames)",
+    ByteSize(mem_map.ram().size()),
+    stats.total_frames
+  );
+  println!(
+    "Usable memory: {} ({} frames)",
+    ByteSize(mem_map.usable_size()),
+    stats.unallocated_frames
+  );
+  println!(
+    "Reserved memory: {} ({} frames)\n",
+    ByteSize(mem_map.unavailable_size()),
+    stats.reserved_frames
   );
 
   let mut shell = Shell::new(&clock);

@@ -20,7 +20,10 @@ use crate::{
       },
     },
   },
-  memory::{layout::KernelLayout, map::MemoryMap},
+  memory::{
+    layout::KernelLayout,
+    map::{MemoryMap, ReservationKind},
+  },
   platform::memory::mmio_regions,
   println,
   sync::static_cell::StaticCell,
@@ -125,6 +128,20 @@ pub unsafe fn init(layout: &KernelLayout, memory_map: &MemoryMap) {
     mapper.identity_map(region, attrs).unwrap_or_else(|err| {
       panic!("Failed to map kernel reserved region {}: {:?}", region, err);
     });
+  }
+
+  // Map allocator metadata
+  for reservation in memory_map.reservations() {
+    if matches!(reservation.kind, ReservationKind::AllocatorMetadata) {
+      mapper
+        .identity_map(reservation.region, normal_rw)
+        .unwrap_or_else(|err| {
+          panic!(
+            "Failed to map allocator metadata {}: {:?}",
+            reservation.region, err
+          );
+        });
+    }
   }
 
   // map usable regions

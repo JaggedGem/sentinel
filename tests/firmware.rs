@@ -78,6 +78,7 @@ mod test_console;
 mod test_cpuid;
 mod test_drivers;
 mod test_memory;
+mod test_pmm;
 mod test_revision;
 mod test_ring_buffer;
 mod test_time;
