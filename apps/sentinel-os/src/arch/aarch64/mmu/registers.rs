@@ -15,10 +15,6 @@ use crate::{
 };
 
 // used https://support.arm.com/documentation/ddi0601/2026-03/AArch64-Registers/TCR-EL1--Translation-Control-Register--EL1-?lang=en
-#[expect(
-  clippy::int_plus_one,
-  reason = "field_value! checks the width of each one-bit TCR field"
-)]
 const TCR_EL1_VALUE: u64 = {
   const REGION_SIZE: u64 = 64 - VA_BITS as u64;
   let mut value = field_value!(u64, 0, 6, REGION_SIZE); // T0SZ: lower 4 GiB
