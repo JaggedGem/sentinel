@@ -87,7 +87,7 @@ pub extern "C" fn kernel_main() -> ! {
   println!("Timer frequency: {} Hz", clock.frequency());
 
   println!("\nMemory map:");
-  println!("Total memory: {}", ByteSize(mem_map.total_size()));
+  println!("Total memory: {}", ByteSize(mem_map.ram().size()));
   println!("Usable memory: {}", ByteSize(mem_map.usable_size()));
   println!(
     "Reserved memory: {}\n",

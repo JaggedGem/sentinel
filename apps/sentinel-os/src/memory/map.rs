@@ -107,8 +107,8 @@ impl MemoryMapBuilder {
 }
 
 impl MemoryMap {
-  pub fn total_size(&self) -> u64 {
-    self.ram.size()
+  pub fn ram(&self) -> MemoryRegion {
+    self.ram
   }
 
   pub fn reservations(&self) -> impl Iterator<Item = &Reservation> {
@@ -118,7 +118,7 @@ impl MemoryMap {
   }
 
   pub fn unavailable_size(&self) -> u64 {
-    self.total_size() - self.usable_size()
+    self.ram.size() - self.usable_size()
   }
 
   pub fn usable_size(&self) -> u64 {

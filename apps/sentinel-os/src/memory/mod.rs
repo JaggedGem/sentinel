@@ -5,6 +5,7 @@
 //! - [Map construction](map.rs#L66)
 
 pub mod address;
+pub mod frame;
 pub mod layout;
 pub mod map;
 pub mod region;
