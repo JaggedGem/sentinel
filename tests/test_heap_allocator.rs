@@ -14,6 +14,8 @@ use crate::memory::{
 #[repr(align(256))]
 struct Storage([u8; 512]);
 
+const RAW_HEADER_SIZE: usize = 2 * size_of::<usize>();
+
 fn with_allocator(offset: usize, capacity: usize, test: impl FnOnce(&mut HeapAllocator, VirtAddr)) {
   let mut storage = Storage([0; 512]);
   let address = storage.0[offset..offset + capacity]
@@ -111,6 +113,74 @@ fn fragmented_list_skips_small_blocks_and_coalesces_both_neighbors() {
       allocator.deallocate(large);
       allocator.deallocate(middle);
     }
+    assert_full_arena_available(allocator, base, capacity);
+  });
+}
+
+#[test]
+fn raw_allocation_preserves_its_payload_between_manual_allocations() {
+  let capacity = 256;
+  with_allocator(0, capacity, |allocator, base| {
+    let layout = Layout::from_size_align(17, 128).unwrap();
+    let raw = allocator.allocate_raw(layout).unwrap();
+    assert_eq!(raw.addr().get(), base.addr() + 128);
+
+    let prefix = allocate(allocator, 128 - RAW_HEADER_SIZE, 1);
+    assert_eq!(prefix.start(), base);
+    let suffix_offset = 128 + layout.size().next_multiple_of(BLOCK_ALIGN);
+    let suffix = allocate(allocator, capacity - suffix_offset, 1);
+    assert_eq!(suffix.start().addr(), base.addr() + suffix_offset);
+
+    // SAFETY: The raw allocation owns the payload and neither manual allocation is in use.
+    unsafe {
+      raw.as_ptr().write_bytes(0x5a, layout.size());
+      allocator.deallocate(prefix);
+      allocator.deallocate(suffix);
+    }
+    // SAFETY: The raw allocation is live and all payload bytes were initialized above.
+    assert_eq!(
+      unsafe { core::slice::from_raw_parts(raw.as_ptr(), layout.size()) },
+      &[0x5a; 17]
+    );
+    // SAFETY: The raw allocation is live with this layout and the payload is no longer in use.
+    unsafe { allocator.deallocate_raw(raw, layout) };
+    assert_full_arena_available(allocator, base, capacity);
+  });
+}
+
+#[test]
+fn raw_deallocation_recovers_undersized_prefix_and_suffix() {
+  let capacity = RAW_HEADER_SIZE + 3 * BLOCK_ALIGN;
+  with_allocator(BLOCK_ALIGN, capacity, |allocator, base| {
+    for size in [0, 1] {
+      let layout = Layout::from_size_align(size, 4 * BLOCK_ALIGN).unwrap();
+      let raw = allocator.allocate_raw(layout).unwrap();
+      assert_eq!(raw.addr().get(), base.addr() + 3 * BLOCK_ALIGN);
+      assert!(allocator.allocate(Layout::new::<u8>()).is_none());
+
+      // SAFETY: The raw allocation is live with this layout and was never accessed.
+      unsafe { allocator.deallocate_raw(raw, layout) };
+      assert_full_arena_available(allocator, base, capacity);
+    }
+  });
+}
+
+#[test]
+fn raw_allocation_accounts_for_header_space_and_recovers_from_exhaustion() {
+  let capacity = 256;
+  with_allocator(0, capacity, |allocator, base| {
+    for size in [capacity, isize::MAX as usize] {
+      let layout = Layout::from_size_align(size, 1).unwrap();
+      assert!(allocator.allocate_raw(layout).is_none());
+    }
+
+    let layout = Layout::from_size_align(capacity - RAW_HEADER_SIZE, 1).unwrap();
+    let raw = allocator.allocate_raw(layout).unwrap();
+    assert_eq!(raw.addr().get(), base.addr() + RAW_HEADER_SIZE);
+    assert!(allocator.allocate_raw(Layout::new::<u8>()).is_none());
+
+    // SAFETY: The raw allocation is live with this layout and was never accessed.
+    unsafe { allocator.deallocate_raw(raw, layout) };
     assert_full_arena_available(allocator, base, capacity);
   });
 }

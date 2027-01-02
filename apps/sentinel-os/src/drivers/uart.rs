@@ -37,7 +37,7 @@ const LCR_H_FIFO_ENABLE: u32 = bit_mask!(u32, 4);
 const CR_UART_ENABLE: u32 = bit_mask!(u32, 0);
 const CR_TX_RX_ENABLE: u32 = field_mask!(u32, 8, 2);
 
-const BAUD_RATE: u32 = 115_200;
+pub(crate) const BAUD_RATE: u32 = 115_200;
 
 // The PL011 samples at 16 times the baud rate. Scale the divisor by 64
 // for its six fractional bits and round to the nearest 1/64 before splitting.

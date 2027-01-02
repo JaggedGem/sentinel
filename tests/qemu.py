@@ -3,6 +3,7 @@
 import json
 import os
 from pathlib import Path
+import re
 import select
 import subprocess
 import tempfile
@@ -83,8 +84,24 @@ class Boot(unittest.TestCase):
     def test_virt(self):
         self.boot()
         boot = self.expect()
-        self.assertIn(b"Total memory: 128 MiB", boot)
-        self.assertIn(b"Platform: QEMU virt", boot)
+        self.assertIn(b"\r\nSystem\r\n", boot)
+        self.assertRegex(boot, rb"(?m)^  Platform +QEMU virt\r$")
+        self.assertRegex(boot, rb"(?m)^  CPU +Cortex-A53 \(AArch64, EL1\)\r$")
+        self.assertRegex(boot, rb"(?m)^  Serial console +PL011 at 0x09000000, 115200 baud\r$")
+        memory = re.search(
+            rb"Physical memory \(4 KiB pages\)\r\n"
+            rb"  Total +128 MiB \((\d+) frames\)\r\n"
+            rb"  Free +[^\r\n]+ \((\d+) frames\)\r\n"
+            rb"  Allocated +[^\r\n]+ \((\d+) frames\)\r\n"
+            rb"  Reserved +[^\r\n]+ \((\d+) frames\)\r\n",
+            boot,
+        )
+        self.assertIsNotNone(memory, boot)
+        total, free, allocated, reserved = map(int, memory.groups())
+        self.assertEqual(total, free + allocated + reserved)
+        self.assertGreaterEqual(allocated, 256)
+        self.assertRegex(boot, rb"Kernel heap\r\n  Capacity +1 MiB\r\n")
+        self.assertIn(b"Shell ready. Type 'help' for commands.", boot)
         self.assertNotIn(b"watchdog", self.command(b"help", b"sleep <millis>"))
         self.command(b"cpu", b"Processor: Cortex-A53")
         self.command(b"board", b"Configured PL011 UART: 0x09000000")
@@ -125,7 +142,7 @@ class Boot(unittest.TestCase):
         self.expect(b"OK\r\n")
         self.send(image)
         self.expect(b"BOOTING\r\n")
-        self.assertIn(b"Platform: Raspberry Pi 3B+", self.expect())
+        self.assertRegex(self.expect(), rb"(?m)^  Platform +Raspberry Pi 3B\+\r$")
         self.command(b"help", b"Watchdog subcommands")
         self.command(b"watchdog bogus", b"Invalid argument: watchdog subcommand")
         self.command(b"watchdog timeout 4999", b"Argument out of range: millis")

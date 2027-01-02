@@ -7,6 +7,8 @@
 #![no_std]
 #![no_main]
 
+extern crate alloc;
+
 mod arch;
 mod byte_size;
 mod console;
@@ -34,7 +36,7 @@ use crate::platform::watchdog;
 use crate::{arch::aarch64::mmu, memory::layout::KernelLayout};
 
 use crate::{
-  arch::aarch64::{cpu, exceptions, timer},
+  arch::aarch64::{cpu, cpuid, exceptions, timer},
   platform::interrupts::init_interrupts,
   shell::Shell,
   time::Clock,
@@ -85,46 +87,58 @@ pub extern "C" fn kernel_main() -> ! {
   unsafe { pmm::init(&mem_map, pmm_layout) };
 
   // SAFETY: The PMM is initialized and the MMU identity-mapped usable RAM as writable.
+  // Boot code up to this point must run without the global allocator.
   unsafe { heap::init() };
-  let heap_stats = heap::info();
-
-  let pmm_stats = pmm::stats();
 
   init_interrupts();
 
   #[cfg(feature = "rpi3")]
   watchdog::init(&clock);
 
-  println!("SentinelOS");
-  println!("Platform: {}", platform::NAME);
-  println!("UART: {:#010x}", platform::mmio::UART_BASE);
-  println!("Kernel version: {}", env!("CARGO_PKG_VERSION"));
-  println!("Timer frequency: {} Hz", clock.frequency());
-
-  println!("\nMemory information:");
-  println!(
-    "Total memory: {} ({} frames)",
-    ByteSize((pmm_stats.total_frames * PAGE_SIZE) as u64),
-    pmm_stats.total_frames
-  );
-  println!(
-    "Usable memory: {} ({} frames)",
-    ByteSize((pmm_stats.unallocated_frames * PAGE_SIZE) as u64),
-    pmm_stats.unallocated_frames
-  );
-  println!(
-    "Reserved memory: {} ({} frames)\n",
-    ByteSize((pmm_stats.reserved_frames * PAGE_SIZE) as u64),
-    pmm_stats.reserved_frames
-  );
-
-  println!("Kernel heap:");
-  println!("Physical region: {}", heap_stats.backing);
-  println!("Capacity: {}", ByteSize(heap_stats.capacity as u64));
+  print_boot_summary(&clock);
 
   let mut shell = Shell::new(&clock);
-
   shell.run();
+}
+
+fn print_boot_summary(clock: &Clock) {
+  let processor = cpuid::parse_midr(cpu::read_midr());
+  let memory = pmm::stats();
+  let heap = heap::info();
+
+  println!("SentinelOS {}", env!("CARGO_PKG_VERSION"));
+  println!("============================================================");
+
+  println!("\nSystem");
+  println!("  Platform              {}", platform::NAME);
+  println!(
+    "  CPU                   {} (AArch64, EL{})",
+    processor.processor_name(),
+    cpu::current_el(),
+  );
+  println!("  Interrupt controller  {}", platform::INTERRUPT_CONTROLLER);
+  println!(
+    "  Serial console        PL011 at {:#010x}, {} baud",
+    platform::mmio::UART_BASE,
+    uart::BAUD_RATE,
+  );
+  println!("  Timer frequency       {} Hz", clock.frequency());
+
+  println!("\nPhysical memory ({} pages)", ByteSize(PAGE_SIZE as u64));
+  for (label, frames) in [
+    ("Total", memory.total_frames),
+    ("Free", memory.unallocated_frames),
+    ("Allocated", memory.allocated_frames),
+    ("Reserved", memory.reserved_frames),
+  ] {
+    let size = ByteSize((frames * PAGE_SIZE) as u64);
+    println!("  {label:<22}{size} ({frames} frames)");
+  }
+
+  println!("\nKernel heap");
+  println!("  Capacity              {}", ByteSize(heap.capacity as u64));
+  println!("  Physical range        {}", heap.backing);
+  println!("\nShell ready. Type 'help' for commands.\n");
 }
 
 fn print_memory_fault(fault: &exceptions::MemoryFault) {

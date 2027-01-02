@@ -9,8 +9,10 @@ mod arena;
 mod free_list;
 #[cfg(test)]
 pub(crate) mod free_list;
+#[cfg(not(test))]
+mod global;
 
-use core::{alloc::Layout, num::NonZeroUsize};
+use core::{alloc::Layout, num::NonZeroUsize, ptr::NonNull};
 
 use sentinel_layout::PAGE_SIZE;
 
@@ -86,6 +88,20 @@ pub unsafe fn deallocate(allocation: HeapAllocation) {
   with_heap(|heap| {
     // SAFETY: The caller relinquishes access and the heap lock serializes updates.
     unsafe { heap.allocator.deallocate(allocation) };
+  });
+}
+
+fn allocate_raw(layout: Layout) -> Option<NonNull<u8>> {
+  with_heap(|heap| heap.allocator.allocate_raw(layout))
+}
+
+/// # Safety
+/// The pointer must be a live raw allocation from this heap with the given
+/// layout, and the caller must have ended all accesses to it.
+unsafe fn deallocate_raw(ptr: NonNull<u8>, layout: Layout) {
+  with_heap(|heap| {
+    // SAFETY: The caller relinquishes the raw allocation while the heap is locked.
+    unsafe { heap.allocator.deallocate_raw(ptr, layout) };
   });
 }
 

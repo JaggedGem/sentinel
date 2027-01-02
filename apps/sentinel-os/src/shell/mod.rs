@@ -177,6 +177,11 @@ impl<'a> Shell<'a> {
   #[cfg(feature = "rpi3")]
   const WATCHDOG_COMMANDS: &'a [Command<'a>] = &[
     Command::simple(
+      "help",
+      "List available watchdog subcommands",
+      Shell::watchdog_help,
+    ),
+    Command::simple(
       "status",
       "Show the current status (default)",
       Shell::watchdog,
@@ -288,14 +293,6 @@ impl<'a> Shell<'a> {
     println!("Commands");
     Command::print_list(Self::COMMANDS);
     println!();
-    self.fault_help();
-
-    #[cfg(feature = "rpi3")]
-    {
-      println!();
-      println!("Watchdog subcommands");
-      Command::print_list(Self::WATCHDOG_COMMANDS);
-    }
   }
 
   fn cpu(&self) {
@@ -409,6 +406,12 @@ impl<'a> Shell<'a> {
   fn fault_help(&self) {
     println!("Fault subcommands (triggers halt the kernel)");
     Command::print_list(Self::FAULT_COMMANDS);
+  }
+
+  #[cfg(feature = "rpi3")]
+  fn watchdog_help(&self) {
+    println!("Watchdog subcommands");
+    Command::print_list(Self::WATCHDOG_COMMANDS);
   }
 
   fn fault(&mut self, args: &mut Args<'_>) -> CommandResult<()> {
