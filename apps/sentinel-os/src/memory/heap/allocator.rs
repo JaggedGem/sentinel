@@ -6,7 +6,10 @@ use core::{
 
 use crate::memory::address::{MemoryAddress, VirtAddr};
 
-use super::free_list::{BLOCK_ALIGN, FreeList, MIN_BLOCK_SIZE};
+use super::{
+  HeapStats,
+  free_list::{BLOCK_ALIGN, FreeList, MIN_BLOCK_SIZE},
+};
 
 /// An allocation in the kernel heap. The reserved extent includes any padding
 /// that is too small to hold a free block header.
@@ -48,6 +51,18 @@ impl HeapAllocator {
     // SAFETY: The caller supplies the allocator's exclusively owned region.
     let free_list = unsafe { FreeList::initialize(base, capacity) };
     Self { free_list }
+  }
+
+  pub(crate) fn stats(&self) -> HeapStats {
+    let capacity = self.free_list.capacity();
+    let free = self.free_list.stats();
+    HeapStats {
+      capacity,
+      allocated_bytes: capacity - free.free_bytes,
+      free_bytes: free.free_bytes,
+      free_blocks: free.free_blocks,
+      largest_free_block: free.largest_free_block,
+    }
   }
 
   /// Reserves the first span that fits. A zero-sized layout reserves a minimum-sized block.

@@ -31,6 +31,13 @@ struct FreeBlock {
   next: Option<BlockOffset>,
 }
 
+#[derive(Debug, Default, PartialEq, Eq)]
+pub(crate) struct FreeListStats {
+  pub(crate) free_bytes: usize,
+  pub(crate) free_blocks: usize,
+  pub(crate) largest_free_block: usize,
+}
+
 /// Address-ordered, coalesced free blocks with headers stored in the arena.
 pub(crate) struct FreeList {
   base: VirtAddr,
@@ -77,6 +84,24 @@ impl FreeList {
 
   pub(crate) fn is_empty(&self) -> bool {
     self.head.is_none()
+  }
+
+  pub(crate) fn capacity(&self) -> usize {
+    self.capacity
+  }
+
+  pub(crate) fn stats(&self) -> FreeListStats {
+    let mut stats = FreeListStats::default();
+    let mut current = self.head();
+    while let Some(offset) = current {
+      // SAFETY: Current is the head or the next link from a free block.
+      let block = unsafe { self.read_block(offset) };
+      stats.free_bytes += block.size;
+      stats.free_blocks += 1;
+      stats.largest_free_block = stats.largest_free_block.max(block.size);
+      current = block.next;
+    }
+    stats
   }
 
   fn block_end(&self, offset: BlockOffset, size: usize) -> Option<usize> {

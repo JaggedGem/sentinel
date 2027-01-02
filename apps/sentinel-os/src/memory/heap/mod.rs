@@ -119,3 +119,20 @@ pub fn info() -> HeapInfo {
     backing: heap.arena.physical_region(),
   })
 }
+
+/// The current usage of the heap arena, in bytes unless otherwise noted.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct HeapStats {
+  pub capacity: usize,
+  /// Reserved spans include payloads, allocation headers, padding and absorbed fragments.
+  pub allocated_bytes: usize,
+  pub free_bytes: usize,
+  /// Number of free-list nodes.
+  pub free_blocks: usize,
+  pub largest_free_block: usize,
+}
+
+/// Takes a snapshot by walking the free list while holding the heap lock.
+pub fn stats() -> HeapStats {
+  with_heap(|heap| heap.allocator.stats())
+}

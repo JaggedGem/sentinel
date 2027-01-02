@@ -102,12 +102,24 @@ class Boot(unittest.TestCase):
         self.assertGreaterEqual(allocated, 256)
         self.assertRegex(boot, rb"Kernel heap\r\n  Capacity +1 MiB\r\n")
         self.assertIn(b"Shell ready. Type 'help' for commands.", boot)
-        self.assertNotIn(b"watchdog", self.command(b"help", b"sleep <millis>"))
+        help_output = self.command(b"help", b"sleep <millis>")
+        self.assertNotIn(b"watchdog", help_output)
+        self.assertIn(b"heap [test]", help_output)
         self.command(b"cpu", b"Processor: Cortex-A53")
         self.command(b"board", b"Configured PL011 UART: 0x09000000")
         self.command(b"sensors", b"unavailable on QEMU virt")
         self.command(b"platform", b"Power management: PSCI v")
         self.command(b"uart", b"0 dropped, 0 invalid, 0 overrun events")
+        heap = self.command(b"heap", b"External fragmentation 0.0%")
+        for label, value in [(b"Capacity", b"1 MiB"), (b"Allocated", b"0 B"),
+                             (b"Available", b"1 MiB"), (b"Largest free block", b"1 MiB"),
+                             (b"Free blocks", b"1")]:
+            self.assertRegex(heap, rb"(?m)^  " + label + rb" +" + value + rb"\r$")
+        self.command(b"heap bogus", b"Invalid argument: heap subcommand")
+        self.command(b"heap test extra", b"Unexpected argument")
+        for _ in range(2):
+            self.command(b"heap test", b"Heap self-test passed")
+            self.assertEqual(self.command(b"heap", b"Kernel heap"), heap)
         self.command(b"uptime", b"Uptime: ")
         self.command(b"  ")
         self.command(b"helx\x08p", b"Commands")
@@ -154,6 +166,9 @@ class Boot(unittest.TestCase):
         self.command(b"watchdog status", b"Status:")
         self.command(b"board", b"Board revision code:")
         self.command(b"sensors", b"SoC temperature:")
+        heap = self.command(b"heap", b"External fragmentation 0.0%")
+        self.command(b"heap test", b"Heap self-test passed")
+        self.assertEqual(self.command(b"heap", b"Kernel heap"), heap)
         self.command(b"sleep 5")
         self.command(b"uptime", b"Uptime: ")
 
