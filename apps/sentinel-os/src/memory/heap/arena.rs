@@ -3,14 +3,13 @@
 use core::num::NonZeroUsize;
 
 use crate::memory::{
-  address::{MemoryAddress, PhysAddr, VirtAddr},
+  address::{MemoryAddress, VirtAddr},
   pmm::{self, AllocatedFrameRun, FrameAllocatorError},
   region::MemoryRegion,
 };
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HeapInitError {
   FailedFrameAllocation(FrameAllocatorError),
-  AlreadyInitialized,
 }
 
 impl From<FrameAllocatorError> for HeapInitError {
@@ -41,8 +40,10 @@ impl HeapArena {
   }
 
   pub(super) fn end(&self) -> VirtAddr {
-    let addr = self.backing.region().end().addr();
-    VirtAddr::new(addr as usize)
+    self
+      .start
+      .checked_add(self.size())
+      .expect("Allocated memory must be valid")
   }
 
   pub(super) fn size(&self) -> usize {
@@ -54,7 +55,6 @@ impl HeapArena {
   }
 
   pub(super) fn contains(&self, addr: VirtAddr) -> bool {
-    let addr = addr.addr() as u64;
-    self.backing.region().contains(PhysAddr::new(addr))
+    addr >= self.start && addr < self.end()
   }
 }

@@ -15,7 +15,13 @@ static ARENA: IrqMutex<Option<HeapArena>> = IrqMutex::new(None);
 
 // 1 MiB in bytes
 const HEAP_ARENA_SIZE: usize = 1024 * 1024;
-const _: () = assert!(HEAP_ARENA_SIZE.is_multiple_of(PAGE_SIZE));
+const HEAP_ARENA_FRAME_COUNT: NonZeroUsize = {
+  assert!(
+    HEAP_ARENA_SIZE.is_multiple_of(PAGE_SIZE),
+    "Heap arena size must be a multiple of the page size"
+  );
+  NonZeroUsize::new(HEAP_ARENA_SIZE / PAGE_SIZE).expect("Heap arena must span at least one frame")
+};
 
 pub fn init() {
   ARENA.with(|entry| {
@@ -23,9 +29,8 @@ pub fn init() {
       panic!("The heap arena must be initialized only once");
     }
 
-    let frame_count = HEAP_ARENA_SIZE / PAGE_SIZE;
     *entry = Some(
-      HeapArena::reserve(NonZeroUsize::new(frame_count).expect("Heap size must not be zero"))
+      HeapArena::reserve(HEAP_ARENA_FRAME_COUNT)
         .expect("Heap arena initialization must be successful"),
     );
   })

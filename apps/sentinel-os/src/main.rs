@@ -83,10 +83,11 @@ pub extern "C" fn kernel_main() -> ! {
   // metadata exclusively for the allocator. The MMU identity-mapped it as
   // writable RAM. This is the only initialization, before interrupts are enabled.
   unsafe { pmm::init(&mem_map, pmm_layout) };
-  let pmm_stats = pmm::stats();
 
   heap::init();
   let heap_stats = heap::info();
+
+  let pmm_stats = pmm::stats();
 
   init_interrupts();
 
@@ -117,7 +118,7 @@ pub extern "C" fn kernel_main() -> ! {
   );
 
   println!("Kernel heap:");
-  println!("Virtual region: {}", heap_stats.backing);
+  println!("Physical region: {}", heap_stats.backing);
   println!("Capacity: {}", ByteSize(heap_stats.capacity as u64));
 
   let mut shell = Shell::new(&clock);
