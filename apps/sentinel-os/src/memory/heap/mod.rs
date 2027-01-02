@@ -1,8 +1,16 @@
 #![expect(dead_code, reason = "will be used for the heap allocator")]
 
+#[cfg(not(test))]
+mod allocator;
+#[cfg(test)]
+pub(crate) mod allocator;
 mod arena;
+#[cfg(not(test))]
+mod free_list;
+#[cfg(test)]
+pub(crate) mod free_list;
 
-use core::num::NonZeroUsize;
+use core::{alloc::Layout, num::NonZeroUsize};
 
 use sentinel_layout::PAGE_SIZE;
 
@@ -11,7 +19,15 @@ use crate::{
   sync::critical_section::IrqMutex,
 };
 
-static ARENA: IrqMutex<Option<HeapArena>> = IrqMutex::new(None);
+pub use allocator::HeapAllocation;
+use allocator::HeapAllocator;
+
+struct Heap {
+  arena: HeapArena,
+  allocator: HeapAllocator,
+}
+
+static HEAP: IrqMutex<Option<Heap>> = IrqMutex::new(None);
 
 // 1 MiB in bytes
 const HEAP_ARENA_SIZE: usize = 1024 * 1024;
@@ -23,30 +39,54 @@ const HEAP_ARENA_FRAME_COUNT: NonZeroUsize = {
   NonZeroUsize::new(HEAP_ARENA_SIZE / PAGE_SIZE).expect("Heap arena must span at least one frame")
 };
 
-pub fn init() {
-  ARENA.with(|entry| {
+/// Reserves the heap arena and initializes its allocator.
+///
+/// # Safety
+/// Usable RAM managed by the initialized PMM must be identity-mapped as
+/// writable memory for the lifetime of the heap.
+pub unsafe fn init() {
+  HEAP.with(|entry| {
     if entry.is_some() {
       panic!("The heap arena must be initialized only once");
     }
 
-    *entry = Some(
-      HeapArena::reserve(HEAP_ARENA_FRAME_COUNT)
-        .expect("Heap arena initialization must be successful"),
-    );
+    let arena = HeapArena::reserve(HEAP_ARENA_FRAME_COUNT)
+      .expect("Heap arena initialization must be successful");
+    // SAFETY: The caller guarantees the mapping and the PMM reserved these
+    // frames exclusively for the kernel heap.
+    let allocator = unsafe { HeapAllocator::initialize(arena.start(), arena.size()) };
+    *entry = Some(Heap { arena, allocator });
   })
 }
 
-fn with_arena<R>(operation: impl FnOnce(&mut HeapArena) -> R) -> R {
-  ARENA.with(|var| {
-    let arena = var
+fn with_heap<R>(operation: impl FnOnce(&mut Heap) -> R) -> R {
+  HEAP.with(|entry| {
+    let heap = entry
       .as_mut()
-      .expect("The heap arena must be initialized before interactions with it");
-    operation(arena)
+      .expect("The heap must be initialized before use");
+    operation(heap)
   })
 }
 
 pub fn is_initialized() -> bool {
-  ARENA.with(|entry| entry.is_some())
+  HEAP.with(|entry| entry.is_some())
+}
+
+/// Allocates a region that satisfies `layout`. Returns `None` if no free block fits.
+/// A zero-sized layout reserves a minimum-sized block.
+pub fn allocate(layout: Layout) -> Option<HeapAllocation> {
+  with_heap(|heap| heap.allocator.allocate(layout))
+}
+
+/// Returns an allocation to the kernel heap.
+///
+/// # Safety
+/// The caller must have ended all access to the allocation before freeing it.
+pub unsafe fn deallocate(allocation: HeapAllocation) {
+  with_heap(|heap| {
+    // SAFETY: The caller relinquishes access and the heap lock serializes updates.
+    unsafe { heap.allocator.deallocate(allocation) };
+  });
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -57,9 +97,9 @@ pub struct HeapInfo {
 }
 
 pub fn info() -> HeapInfo {
-  with_arena(|arena| HeapInfo {
-    base: arena.start(),
-    capacity: arena.size(),
-    backing: arena.physical_region(),
+  with_heap(|heap| HeapInfo {
+    base: heap.arena.start(),
+    capacity: heap.arena.size(),
+    backing: heap.arena.physical_region(),
   })
 }

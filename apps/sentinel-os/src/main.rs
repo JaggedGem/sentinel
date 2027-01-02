@@ -84,7 +84,8 @@ pub extern "C" fn kernel_main() -> ! {
   // writable RAM. This is the only initialization, before interrupts are enabled.
   unsafe { pmm::init(&mem_map, pmm_layout) };
 
-  heap::init();
+  // SAFETY: The PMM is initialized and the MMU identity-mapped usable RAM as writable.
+  unsafe { heap::init() };
   let heap_stats = heap::info();
 
   let pmm_stats = pmm::stats();
