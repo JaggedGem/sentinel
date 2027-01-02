@@ -24,9 +24,10 @@ use core::arch::global_asm;
 use core::panic::PanicInfo;
 use core::ptr as mmio;
 use drivers::uart;
+use sentinel_layout::PAGE_SIZE;
 
 use crate::arch::aarch64::cache;
-use crate::memory::pmm;
+use crate::memory::{heap, pmm};
 use crate::platform::memory::memory_map;
 #[cfg(feature = "rpi3")]
 use crate::platform::watchdog;
@@ -82,7 +83,10 @@ pub extern "C" fn kernel_main() -> ! {
   // metadata exclusively for the allocator. The MMU identity-mapped it as
   // writable RAM. This is the only initialization, before interrupts are enabled.
   unsafe { pmm::init(&mem_map, pmm_layout) };
-  let stats = pmm::stats();
+  let pmm_stats = pmm::stats();
+
+  heap::init();
+  let heap_stats = heap::info();
 
   init_interrupts();
 
@@ -98,19 +102,23 @@ pub extern "C" fn kernel_main() -> ! {
   println!("\nMemory information:");
   println!(
     "Total memory: {} ({} frames)",
-    ByteSize(mem_map.ram().size()),
-    stats.total_frames
+    ByteSize((pmm_stats.total_frames * PAGE_SIZE) as u64),
+    pmm_stats.total_frames
   );
   println!(
     "Usable memory: {} ({} frames)",
-    ByteSize(mem_map.usable_size()),
-    stats.unallocated_frames
+    ByteSize((pmm_stats.unallocated_frames * PAGE_SIZE) as u64),
+    pmm_stats.unallocated_frames
   );
   println!(
     "Reserved memory: {} ({} frames)\n",
-    ByteSize(mem_map.unavailable_size()),
-    stats.reserved_frames
+    ByteSize((pmm_stats.reserved_frames * PAGE_SIZE) as u64),
+    pmm_stats.reserved_frames
   );
+
+  println!("Kernel heap:");
+  println!("Virtual region: {}", heap_stats.backing);
+  println!("Capacity: {}", ByteSize(heap_stats.capacity as u64));
 
   let mut shell = Shell::new(&clock);
 

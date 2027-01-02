@@ -6,6 +6,7 @@
 
 pub mod address;
 pub mod frame;
+pub mod heap;
 pub mod layout;
 pub mod map;
 pub mod pmm;
