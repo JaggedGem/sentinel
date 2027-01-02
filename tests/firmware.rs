@@ -77,6 +77,8 @@ mod test_board;
 mod test_console;
 mod test_cpuid;
 mod test_drivers;
+mod test_heap_allocator;
+mod test_heap_free_list;
 mod test_memory;
 mod test_pmm;
 mod test_revision;

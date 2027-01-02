@@ -25,7 +25,6 @@ use crate::{
     map::{MemoryMap, ReservationKind},
   },
   platform::memory::mmio_regions,
-  println,
   sync::static_cell::StaticCell,
 };
 
@@ -162,12 +161,4 @@ pub unsafe fn init(layout: &KernelLayout, memory_map: &MemoryMap) {
   unsafe {
     enable_mmu();
   }
-
-  println!("MMU translation tables constructed");
-  println!("Root table PA: {}", root_phys);
-  println!(
-    "Tables allocated: {}/{}\n\n",
-    pool.allocated_count(),
-    TABLE_POOL_CAPACITY
-  );
 }

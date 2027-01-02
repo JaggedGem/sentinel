@@ -7,6 +7,8 @@
 #![no_std]
 #![no_main]
 
+extern crate alloc;
+
 mod arch;
 mod byte_size;
 mod console;
@@ -24,16 +26,17 @@ use core::arch::global_asm;
 use core::panic::PanicInfo;
 use core::ptr as mmio;
 use drivers::uart;
+use sentinel_layout::PAGE_SIZE;
 
 use crate::arch::aarch64::cache;
-use crate::memory::pmm;
+use crate::memory::{heap, pmm};
 use crate::platform::memory::memory_map;
 #[cfg(feature = "rpi3")]
 use crate::platform::watchdog;
 use crate::{arch::aarch64::mmu, memory::layout::KernelLayout};
 
 use crate::{
-  arch::aarch64::{cpu, exceptions, timer},
+  arch::aarch64::{cpu, cpuid, exceptions, timer},
   platform::interrupts::init_interrupts,
   shell::Shell,
   time::Clock,
@@ -82,39 +85,60 @@ pub extern "C" fn kernel_main() -> ! {
   // metadata exclusively for the allocator. The MMU identity-mapped it as
   // writable RAM. This is the only initialization, before interrupts are enabled.
   unsafe { pmm::init(&mem_map, pmm_layout) };
-  let stats = pmm::stats();
+
+  // SAFETY: The PMM is initialized and the MMU identity-mapped usable RAM as writable.
+  // Boot code up to this point must run without the global allocator.
+  unsafe { heap::init() };
 
   init_interrupts();
 
   #[cfg(feature = "rpi3")]
   watchdog::init(&clock);
 
-  println!("SentinelOS");
-  println!("Platform: {}", platform::NAME);
-  println!("UART: {:#010x}", platform::mmio::UART_BASE);
-  println!("Kernel version: {}", env!("CARGO_PKG_VERSION"));
-  println!("Timer frequency: {} Hz", clock.frequency());
-
-  println!("\nMemory information:");
-  println!(
-    "Total memory: {} ({} frames)",
-    ByteSize(mem_map.ram().size()),
-    stats.total_frames
-  );
-  println!(
-    "Usable memory: {} ({} frames)",
-    ByteSize(mem_map.usable_size()),
-    stats.unallocated_frames
-  );
-  println!(
-    "Reserved memory: {} ({} frames)\n",
-    ByteSize(mem_map.unavailable_size()),
-    stats.reserved_frames
-  );
+  print_boot_summary(&clock);
 
   let mut shell = Shell::new(&clock);
-
   shell.run();
+}
+
+fn print_boot_summary(clock: &Clock) {
+  let processor = cpuid::parse_midr(cpu::read_midr());
+  let memory = pmm::stats();
+  let heap = heap::info();
+
+  println!("SentinelOS {}", env!("CARGO_PKG_VERSION"));
+  println!("============================================================");
+
+  println!("\nSystem");
+  println!("  Platform              {}", platform::NAME);
+  println!(
+    "  CPU                   {} (AArch64, EL{})",
+    processor.processor_name(),
+    cpu::current_el(),
+  );
+  println!("  Interrupt controller  {}", platform::INTERRUPT_CONTROLLER);
+  println!(
+    "  Serial console        PL011 at {:#010x}, {} baud",
+    platform::mmio::UART_BASE,
+    uart::BAUD_RATE,
+  );
+  println!("  Timer frequency       {} Hz", clock.frequency());
+
+  println!("\nPhysical memory ({} pages)", ByteSize(PAGE_SIZE as u64));
+  for (label, frames) in [
+    ("Total", memory.total_frames),
+    ("Free", memory.unallocated_frames),
+    ("Allocated", memory.allocated_frames),
+    ("Reserved", memory.reserved_frames),
+  ] {
+    let size = ByteSize((frames * PAGE_SIZE) as u64);
+    println!("  {label:<22}{size} ({frames} frames)");
+  }
+
+  println!("\nKernel heap");
+  println!("  Capacity              {}", ByteSize(heap.capacity as u64));
+  println!("  Physical range        {}", heap.backing);
+  println!("\nShell ready. Type 'help' for commands.\n");
 }
 
 fn print_memory_fault(fault: &exceptions::MemoryFault) {

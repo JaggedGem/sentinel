@@ -3,6 +3,7 @@
 import json
 import os
 from pathlib import Path
+import re
 import select
 import subprocess
 import tempfile
@@ -83,14 +84,42 @@ class Boot(unittest.TestCase):
     def test_virt(self):
         self.boot()
         boot = self.expect()
-        self.assertIn(b"Total memory: 128 MiB", boot)
-        self.assertIn(b"Platform: QEMU virt", boot)
-        self.assertNotIn(b"watchdog", self.command(b"help", b"sleep <millis>"))
+        self.assertIn(b"\r\nSystem\r\n", boot)
+        self.assertRegex(boot, rb"(?m)^  Platform +QEMU virt\r$")
+        self.assertRegex(boot, rb"(?m)^  CPU +Cortex-A53 \(AArch64, EL1\)\r$")
+        self.assertRegex(boot, rb"(?m)^  Serial console +PL011 at 0x09000000, 115200 baud\r$")
+        memory = re.search(
+            rb"Physical memory \(4 KiB pages\)\r\n"
+            rb"  Total +128 MiB \((\d+) frames\)\r\n"
+            rb"  Free +[^\r\n]+ \((\d+) frames\)\r\n"
+            rb"  Allocated +[^\r\n]+ \((\d+) frames\)\r\n"
+            rb"  Reserved +[^\r\n]+ \((\d+) frames\)\r\n",
+            boot,
+        )
+        self.assertIsNotNone(memory, boot)
+        total, free, allocated, reserved = map(int, memory.groups())
+        self.assertEqual(total, free + allocated + reserved)
+        self.assertGreaterEqual(allocated, 256)
+        self.assertRegex(boot, rb"Kernel heap\r\n  Capacity +1 MiB\r\n")
+        self.assertIn(b"Shell ready. Type 'help' for commands.", boot)
+        help_output = self.command(b"help", b"sleep <millis>")
+        self.assertNotIn(b"watchdog", help_output)
+        self.assertIn(b"heap [test]", help_output)
         self.command(b"cpu", b"Processor: Cortex-A53")
         self.command(b"board", b"Configured PL011 UART: 0x09000000")
         self.command(b"sensors", b"unavailable on QEMU virt")
         self.command(b"platform", b"Power management: PSCI v")
         self.command(b"uart", b"0 dropped, 0 invalid, 0 overrun events")
+        heap = self.command(b"heap", b"External fragmentation 0.0%")
+        for label, value in [(b"Capacity", b"1 MiB"), (b"Allocated", b"0 B"),
+                             (b"Available", b"1 MiB"), (b"Largest free block", b"1 MiB"),
+                             (b"Free blocks", b"1")]:
+            self.assertRegex(heap, rb"(?m)^  " + label + rb" +" + value + rb"\r$")
+        self.command(b"heap bogus", b"Invalid argument: heap subcommand")
+        self.command(b"heap test extra", b"Unexpected argument")
+        for _ in range(2):
+            self.command(b"heap test", b"Heap self-test passed")
+            self.assertEqual(self.command(b"heap", b"Kernel heap"), heap)
         self.command(b"uptime", b"Uptime: ")
         self.command(b"  ")
         self.command(b"helx\x08p", b"Commands")
@@ -125,7 +154,7 @@ class Boot(unittest.TestCase):
         self.expect(b"OK\r\n")
         self.send(image)
         self.expect(b"BOOTING\r\n")
-        self.assertIn(b"Platform: Raspberry Pi 3B+", self.expect())
+        self.assertRegex(self.expect(), rb"(?m)^  Platform +Raspberry Pi 3B\+\r$")
         self.command(b"help", b"Watchdog subcommands")
         self.command(b"watchdog bogus", b"Invalid argument: watchdog subcommand")
         self.command(b"watchdog timeout 4999", b"Argument out of range: millis")
@@ -137,6 +166,9 @@ class Boot(unittest.TestCase):
         self.command(b"watchdog status", b"Status:")
         self.command(b"board", b"Board revision code:")
         self.command(b"sensors", b"SoC temperature:")
+        heap = self.command(b"heap", b"External fragmentation 0.0%")
+        self.command(b"heap test", b"Heap self-test passed")
+        self.assertEqual(self.command(b"heap", b"Kernel heap"), heap)
         self.command(b"sleep 5")
         self.command(b"uptime", b"Uptime: ")
 

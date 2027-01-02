@@ -123,6 +123,7 @@ impl MemoryMap {
       .map(|r| r.as_ref().unwrap())
   }
 
+  #[expect(dead_code, reason = "exposes unavailable size after reservations")]
   pub fn unavailable_size(&self) -> u64 {
     self.ram.size() - self.usable_size()
   }

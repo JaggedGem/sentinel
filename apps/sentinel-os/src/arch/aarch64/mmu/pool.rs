@@ -80,6 +80,10 @@ impl<const N: usize> TranslationTablePool<N> {
     Some(TableHandle(index))
   }
 
+  #[expect(
+    dead_code,
+    reason = "returns the number of allocated translation tables"
+  )]
   pub const fn allocated_count(&self) -> usize {
     self.next_free
   }

@@ -12,7 +12,8 @@ mod error;
 #[cfg(feature = "rpi3")]
 mod hardware;
 
-use core::{fmt, time::Duration};
+use alloc::vec::Vec;
+use core::{fmt, hint::black_box, time::Duration};
 
 use crate::{
   arch::aarch64::{
@@ -25,7 +26,9 @@ use crate::{
       parse_pfr0,
     },
   },
+  byte_size::ByteSize,
   console::read_line,
+  memory::heap,
   platform::{self, watchdog},
   print, println,
   shell::{
@@ -119,6 +122,11 @@ impl<'a> Shell<'a> {
     ),
     Command::simple("uart", "Show UART receive statistics", Shell::uart),
     Command::with_args(
+      "heap [test]",
+      "Show heap usage or run the allocation self-test",
+      Shell::heap_command,
+    ),
+    Command::with_args(
       "reboot [millis]",
       "Restart after an optional delay",
       |shell, args| shell.reboot(args)?,
@@ -176,6 +184,11 @@ impl<'a> Shell<'a> {
 
   #[cfg(feature = "rpi3")]
   const WATCHDOG_COMMANDS: &'a [Command<'a>] = &[
+    Command::simple(
+      "help",
+      "List available watchdog subcommands",
+      Shell::watchdog_help,
+    ),
     Command::simple(
       "status",
       "Show the current status (default)",
@@ -288,14 +301,6 @@ impl<'a> Shell<'a> {
     println!("Commands");
     Command::print_list(Self::COMMANDS);
     println!();
-    self.fault_help();
-
-    #[cfg(feature = "rpi3")]
-    {
-      println!();
-      println!("Watchdog subcommands");
-      Command::print_list(Self::WATCHDOG_COMMANDS);
-    }
   }
 
   fn cpu(&self) {
@@ -406,9 +411,39 @@ impl<'a> Shell<'a> {
     );
   }
 
+  fn heap_command(&mut self, args: &mut Args<'_>) -> CommandResult<()> {
+    match args.next() {
+      None => print_heap_stats(),
+      Some("test") => {
+        args.finish()?;
+        let before = heap::stats();
+        let result = exercise_heap();
+        let after = heap::stats();
+        if before != after {
+          println!("Heap self-test failed: heap statistics changed");
+          println!("  Before {before:?}");
+          println!("  After  {after:?}");
+        } else {
+          match result {
+            Ok(()) => println!("Heap self-test passed"),
+            Err(error) => println!("Heap self-test failed: {error}"),
+          }
+        }
+      }
+      Some(_) => return Err(CommandError::InvalidArgument("heap subcommand")),
+    }
+    Ok(())
+  }
+
   fn fault_help(&self) {
     println!("Fault subcommands (triggers halt the kernel)");
     Command::print_list(Self::FAULT_COMMANDS);
+  }
+
+  #[cfg(feature = "rpi3")]
+  fn watchdog_help(&self) {
+    println!("Watchdog subcommands");
+    Command::print_list(Self::WATCHDOG_COMMANDS);
   }
 
   fn fault(&mut self, args: &mut Args<'_>) -> CommandResult<()> {
@@ -532,6 +567,49 @@ impl<'a> Shell<'a> {
       }
     }
   }
+}
+
+fn print_heap_stats() {
+  let stats = heap::stats();
+
+  println!("Kernel heap");
+  for (label, bytes) in [
+    ("Capacity", stats.capacity),
+    ("Allocated", stats.allocated_bytes),
+    ("Available", stats.free_bytes),
+    ("Largest free block", stats.largest_free_block),
+  ] {
+    println!("  {label:<24}{}", ByteSize(bytes as u64));
+  }
+  println!("  {:<24}{}", "Free blocks", stats.free_blocks);
+  if stats.free_bytes == 0 {
+    println!("  External fragmentation undefined (no free memory)");
+  } else {
+    let fragmented = stats.free_bytes - stats.largest_free_block;
+    let tenths = fragmented as u128 * 1_000 / stats.free_bytes as u128;
+    println!("  External fragmentation {}.{}%", tenths / 10, tenths % 10);
+  }
+}
+
+fn exercise_heap() -> Result<(), &'static str> {
+  let cases = [(128, 0x5a_u8), (512, 0xa5), (256, 0x3c)];
+  let mut buffers = [Vec::new(), Vec::new(), Vec::new()];
+  for (buffer, (size, pattern)) in buffers.iter_mut().zip(cases) {
+    buffer
+      .try_reserve_exact(size)
+      .map_err(|_| "could not allocate test buffers")?;
+    buffer.resize(size, pattern);
+  }
+
+  for (buffer, (_, pattern)) in buffers.iter().zip(cases) {
+    if black_box(buffer.as_slice())
+      .iter()
+      .any(|&byte| byte != pattern)
+    {
+      return Err("test buffer contents changed");
+    }
+  }
+  Ok(())
 }
 
 fn print_fp_support(label: &str, support: FpSupport) {
