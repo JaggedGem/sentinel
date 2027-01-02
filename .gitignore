@@ -1,1 +1,6 @@
+# Keep generated binaries and boot images out of version control.
+#
+# References
+# - [Image output directories](README.md#install-the-chainloader-on-the-sd-card-once)
+
 /target

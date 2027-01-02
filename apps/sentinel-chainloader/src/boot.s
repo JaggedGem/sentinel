@@ -1,30 +1,43 @@
+// Enter exception level 1 (EL1) on the primary core. Relocate before receiving a kernel at
+// the original load address.
+//
+// References
+// - [Linux arm64 EL2 timer access](https://github.com/torvalds/linux/blob/v6.12/arch/arm64/include/asm/el2_setup.h#L51-L72)
+// - [Entry and image layout](../linker.ld#L12)
+
 .section .text.boot, "ax", %progbits
 .p2align 2
 .global _start
 .type _start, %function
 
-// Saved program status
-.equ SPSR_DAIF, (0xf << 6)
+// The multiprocessor affinity register (MPIDR) identifies the core.
+// SPSR holds the saved program status register value,
+// ELR the exception return address. DAIF masks debug, asynchronous error,
+// interrupt request (IRQ) and fast interrupt request (FIQ) exceptions.
+// The h suffix selects the stack pointer belonging to the destination EL.
+.equ SPSR_DAIF, {spsr_daif}
 .equ SPSR_EL1H, 0b0101
 .equ SPSR_EL2H, 0b1001
 
-// Hypervisor configuration
-.equ HCR_RW, (1 << 31)
+// HCR and SCR are the hypervisor and secure configuration registers.
+// RW selects AArch64, NS selects non-secure execution, HCE enables
+// hypervisor calls and RES1 marks bits that must be written as one.
+.equ HCR_RW, {hcr_rw}
 
 // Secure configuration
-.equ SCR_NS,  (1 << 0)
-.equ SCR_HCE, (1 << 8)
-.equ SCR_RW,  (1 << 10)
-.equ SCR_RES1, (3 << 4)
+.equ SCR_NS,  {scr_ns}
+.equ SCR_HCE, {scr_hce}
+.equ SCR_RW,  {scr_rw}
+.equ SCR_RES1, {scr_res1}
 
 _start:
   msr daifset, #0xf
 
   // Park secondary cores.
   mrs x0, mpidr_el1
-  tst x0, #0x00ffffff
+  tst x0, #{mpidr_aff0_to_aff2}
   b.ne .Lpark
-  tst x0, #0xff00000000
+  tst x0, #{mpidr_aff3}
   b.ne .Lpark
 
   // Determine the current exception level.
@@ -61,6 +74,7 @@ _start:
   adr x0, .Lfrom_el2
   msr elr_el3, x0
 
+  // Synchronize instructions (ISB) before exception return (ERET).
   isb
   eret
 
@@ -69,17 +83,20 @@ _start:
   mov x0, #HCR_RW
   msr hcr_el2, x0
 
-  // Disable EL2 architectural feature traps.
+  // CPTR controls coprocessor traps. HSTR controls traps for AArch32
+  // system registers. Disable trapping before dropping to EL1.
   mov x0, #0x33ff
   msr cptr_el2, x0
   msr hstr_el2, xzr
 
-  // Allow EL1 access to the physical timer and counter.
+  // CNTHCTL bits 1 and 0 permit EL1 physical timer and counter access.
+  // CNTVOFF sets the virtual counter offset to zero.
   mov x0, #3
   msr cnthctl_el2, x0
   msr cntvoff_el2, xzr
 
-  // Initialize EL1 with MMU and caches disabled.
+  // The system control register (SCTLR) requires some bits to be one.
+  // Leave the memory management unit (MMU) and cache enable bits clear.
   ldr x0, =0x30d00800
   msr sctlr_el1, x0
 
@@ -129,7 +146,7 @@ _start:
   add x0, x0, :lo12:__boot_stack_top
   mov sp, x0
 
-  // Initialize BSS.
+  // Clear BSS (block started by symbol), the zero-initialized data section.
   adrp x0, __bss_start
   add x0, x0, :lo12:__bss_start
   adrp x1, __bss_end

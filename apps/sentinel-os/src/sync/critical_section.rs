@@ -1,3 +1,10 @@
+//! Serialize foreground and interrupt request (IRQ) access on the boot core. Masking local
+//! interrupts provides no exclusion between cores.
+//!
+//! References
+//! - [Interrupt mask save and restore](../arch/aarch64/exceptions.rs#L92)
+//! - [Secondary core parking](../arch/aarch64/boot.s#L145)
+
 use core::cell::RefCell;
 
 use crate::arch::aarch64::exceptions::{restore_irq_mask, save_and_disable_irq};

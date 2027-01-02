@@ -1,9 +1,16 @@
+//! Format independent firmware readings so a failed sensor query can be reported alongside
+//! successful results.
+//!
+//! References
+//! - [Board and sensor checks](../../../../README.md#verify-hardware-information)
+//! - [Firmware readings](../platform/rpi3/hardware.rs#L118)
+
 use core::fmt::{self, Display};
 
 use crate::{
-  firmware::rpi_property::Error,
+  firmware::rpi_property::PropertyError,
   platform::{
-    hardware::{self, MemoryRegion},
+    hardware::{self, MemoryInfo},
     revision::{BoardRevision, manufacturer_name, model_name},
   },
   println,
@@ -78,7 +85,7 @@ fn print_code(label: &str, name: Option<&str>, code: u8) {
   println!("{label}: {} (code {code:#04x})", name.unwrap_or("unknown"));
 }
 
-fn format_region(region: MemoryRegion) -> impl Display {
+fn format_region(region: MemoryInfo) -> impl Display {
   fmt::from_fn(move |f| {
     write!(f, "base {:#010x}, {} bytes", region.base, region.size_bytes)?;
     if region.size_bytes.is_multiple_of(1 << 20) {
@@ -147,7 +154,7 @@ fn yes_no(value: bool) -> &'static str {
 
 fn print_value<T, D: Display>(
   label: impl Display,
-  value: Result<T, Error>,
+  value: Result<T, PropertyError>,
   format: impl FnOnce(T) -> D,
 ) {
   match value {

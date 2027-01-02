@@ -1,3 +1,8 @@
+# Select one board for the kernel build.
+#
+# References
+# - [Build contract](../../README.md#build-and-run)
+
 [package]
 name = "sentinel-os"
 version.workspace = true
@@ -9,6 +14,11 @@ test = false
 bench = false
 
 [dependencies]
+sentinel-bitops.workspace = true
+sentinel-layout.workspace = true
+
+[build-dependencies]
+sentinel-layout.workspace = true
 
 [features]
 default = ["qemu-virt"]

@@ -1,3 +1,9 @@
+# Load the 64-bit image at the kernel entry and route the PL011 serial port to the header.
+#
+# References
+# - [Firmware kernel load address](https://www.raspberrypi.com/documentation/computers/legacy_config_txt.html#kernel_address)
+# - [Serial port routing](https://www.raspberrypi.com/documentation/computers/configuration.html#configure-uarts)
+
 arm_64bit=1
 kernel=kernel8.img
 kernel_address=0x80000

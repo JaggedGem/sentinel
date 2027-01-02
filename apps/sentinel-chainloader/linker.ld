@@ -1,10 +1,21 @@
+/*
+ * Link at the relocation destination. The copied image ends before zero-initialized
+ * storage.
+ *
+ * References
+ * - [Generated linker symbols](build.rs#L16)
+ * - [GNU ld output sections](https://sourceware.org/binutils/docs/ld/SECTIONS.html)
+ */
+
+INCLUDE constants.ld
+
 ENTRY(_start)
 
-ASSERT(_start == 0x02000000, "Invalid kernel entry address")
+ASSERT(_start == CHAINLOADER_ADDRESS, "Invalid kernel entry address")
 
 SECTIONS
 {
-  . = 0x02000000;
+  . = CHAINLOADER_ADDRESS;
 
   __image_start = .;
 

@@ -1,3 +1,11 @@
+//! Select the kernel image and serial device, then optionally keep the console open.
+//!
+//! References
+//! - [Deployment options](../../../README.md#build-deploy-and-open-the-console)
+
+#[cfg(test)]
+mod tests;
+
 mod image;
 mod protocol;
 mod serial;
@@ -20,14 +28,13 @@ struct Options {
 }
 
 impl Options {
-  fn parse() -> Result<Option<Self>, String> {
+  fn parse(mut args: impl Iterator<Item = std::ffi::OsString>) -> Result<Option<Self>, String> {
     let mut options = Self {
       port: "/dev/ttyUSB0".into(),
       image: None,
       timeout: Duration::from_secs(10),
       monitor: false,
     };
-    let mut args = env::args_os().skip(1);
     while let Some(arg) = args.next() {
       let mut value = || {
         args
@@ -81,7 +88,7 @@ fn run(options: Options) -> Result<(), String> {
 }
 
 fn main() -> ExitCode {
-  match Options::parse() {
+  match Options::parse(env::args_os().skip(1)) {
     Ok(Some(options)) => match run(options) {
       Ok(()) => ExitCode::SUCCESS,
       Err(error) => {

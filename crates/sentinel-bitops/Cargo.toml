@@ -1,0 +1,13 @@
+# Provide unsigned word operations for both firmware binaries.
+#
+# References
+# - [Build contract](src/lib.rs#L18)
+
+[package]
+name = "sentinel-bitops"
+version.workspace = true
+edition.workspace = true
+
+[dev-dependencies]
+pretty_assertions.workspace = true
+tempfile = "3"

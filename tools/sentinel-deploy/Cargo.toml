@@ -1,9 +1,18 @@
+# Build the Linux serial deployment utility.
+#
+# References
+# - [Build contract](../../README.md#build-deploy-and-open-the-console)
+
 [package]
 name = "sentinel-deploy"
 version.workspace = true
 edition.workspace = true
 
 [dependencies]
+sentinel-layout.workspace = true
 nix = { version = "0.26", default-features = false, features = ["fs", "poll", "term"] }
 serialport = { version = "4.9", default-features = false }
 tempfile = "3"
+
+[dev-dependencies]
+pretty_assertions.workspace = true

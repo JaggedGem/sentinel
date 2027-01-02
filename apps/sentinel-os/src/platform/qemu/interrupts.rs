@@ -1,3 +1,10 @@
+//! Dispatch timer and serial interrupt requests (IRQs) through the Generic Interrupt
+//! Controller (GIC). Complete each acknowledged interrupt after servicing its device.
+//!
+//! References
+//! - [Acknowledge and completion](../../drivers/gic.rs#L169)
+//! - [QEMU interrupt numbers](https://github.com/qemu/qemu/blob/v9.2.0/hw/arm/virt.c#L159-L221)
+
 use crate::{
   arch::aarch64::exceptions::{self, ExceptionContext},
   drivers::{gic, uart},

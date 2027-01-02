@@ -1,18 +1,34 @@
+//! Dispatch commands from the serial console. Board-specific commands are selected at build
+//! time. The Power State Coordination Interface (PSCI) reports its version as two 16-bit fields.
+//!
+//! References
+//! - [Line editing](../console.rs#L12)
+//! - [Hardware command checks](../../../../README.md#verify-hardware-information)
+
+use sentinel_bitops::BitOps;
+
 mod args;
 mod error;
 #[cfg(feature = "rpi3")]
 mod hardware;
 
-use core::{fmt, time::Duration};
+use alloc::vec::Vec;
+use core::{fmt, hint::black_box, time::Duration};
 
 use crate::{
   arch::aarch64::{
     cpu::{
-      current_el, read_isar0, read_midr, read_mmfr0, read_mpidr, read_pfr0, trigger_breakpoint,
+      self, current_el, read_isar0, read_midr, read_mmfr0, read_mpidr, read_pfr0,
+      trigger_breakpoint,
     },
-    cpuid::{FpSupport, parse_isar0_crypto, parse_midr, parse_mmfr0, parse_mpidr, parse_pfr0},
+    cpuid::{
+      FpSupport, MMFR0_PARANGE, parse_isar0_crypto, parse_midr, parse_mmfr0, parse_mpidr,
+      parse_pfr0,
+    },
   },
+  byte_size::ByteSize,
   console::read_line,
+  memory::heap,
   platform::{self, watchdog},
   print, println,
   shell::{
@@ -99,8 +115,17 @@ impl<'a> Shell<'a> {
       "Pause the shell for up to 60 seconds",
       Shell::sleep,
     ),
-    Command::simple("fault", "Trigger a breakpoint", Shell::fault),
+    Command::with_args(
+      "fault [subcommand]",
+      "Trigger a fatal exception (default: breakpoint)",
+      Shell::fault,
+    ),
     Command::simple("uart", "Show UART receive statistics", Shell::uart),
+    Command::with_args(
+      "heap [test]",
+      "Show heap usage or run the allocation self-test",
+      Shell::heap_command,
+    ),
     Command::with_args(
       "reboot [millis]",
       "Restart after an optional delay",
@@ -125,8 +150,45 @@ impl<'a> Shell<'a> {
     ),
   ];
 
+  const FAULT_COMMANDS: &'a [Command<'a>] = &[
+    Command::simple("help", "List fault triggers", Shell::fault_help),
+    Command::simple("breakpoint", "Trigger a breakpoint", |_| {
+      trigger_breakpoint()
+    }),
+    Command::simple("read", "Read an unmapped page", |_| cpu::fault_read()),
+    Command::simple("write", "Write an unmapped page", |_| cpu::fault_write()),
+    Command::simple(
+      "execute",
+      "Fetch an instruction from an unmapped page",
+      |_| cpu::fault_execute(),
+    ),
+    Command::simple(
+      "execute-never",
+      "Execute RET in writable, non-executable data",
+      |_| {
+        if let Err(message) = cpu::fault_execute_never() {
+          println!("{}", message);
+        }
+      },
+    ),
+    Command::simple("permission", "Write to read-only kernel text", |_| {
+      cpu::fault_permission()
+    }),
+    Command::simple("alignment", "Perform a misaligned exclusive load", |_| {
+      cpu::fault_alignment()
+    }),
+    Command::simple("out-of-range", "Read beyond the 32-bit VA range", |_| {
+      cpu::fault_out_of_range()
+    }),
+  ];
+
   #[cfg(feature = "rpi3")]
   const WATCHDOG_COMMANDS: &'a [Command<'a>] = &[
+    Command::simple(
+      "help",
+      "List available watchdog subcommands",
+      Shell::watchdog_help,
+    ),
     Command::simple(
       "status",
       "Show the current status (default)",
@@ -238,13 +300,7 @@ impl<'a> Shell<'a> {
   fn help(&self) {
     println!("Commands");
     Command::print_list(Self::COMMANDS);
-
-    #[cfg(feature = "rpi3")]
-    {
-      println!();
-      println!("Watchdog subcommands");
-      Command::print_list(Self::WATCHDOG_COMMANDS);
-    }
+    println!();
   }
 
   fn cpu(&self) {
@@ -288,7 +344,7 @@ impl<'a> Shell<'a> {
       Some(bits) => println!("Physical address width: {bits} bits"),
       None => println!(
         "Physical address width: unknown (PARange {:#x})",
-        mmfr0 & 0xf
+        mmfr0.get_field::<{ MMFR0_PARANGE.offset }, { MMFR0_PARANGE.width }>()
       ),
     }
     print!("Stage 1 translation granules:");
@@ -336,7 +392,7 @@ impl<'a> Shell<'a> {
     println!("Configured RAM base: {:#010x}", platform::RAM_BASE);
     println!(
       "Configured PL011 UART: {:#010x}, {} Hz",
-      platform::UART_BASE,
+      platform::mmio::UART_BASE,
       platform::UART_CLOCK_HZ
     );
     println!("Detected RAM capacity: unavailable (no device-tree reader)");
@@ -355,8 +411,46 @@ impl<'a> Shell<'a> {
     );
   }
 
-  fn fault(&self) {
-    trigger_breakpoint();
+  fn heap_command(&mut self, args: &mut Args<'_>) -> CommandResult<()> {
+    match args.next() {
+      None => print_heap_stats(),
+      Some("test") => {
+        args.finish()?;
+        let before = heap::stats();
+        let result = exercise_heap();
+        let after = heap::stats();
+        if before != after {
+          println!("Heap self-test failed: heap statistics changed");
+          println!("  Before {before:?}");
+          println!("  After  {after:?}");
+        } else {
+          match result {
+            Ok(()) => println!("Heap self-test passed"),
+            Err(error) => println!("Heap self-test failed: {error}"),
+          }
+        }
+      }
+      Some(_) => return Err(CommandError::InvalidArgument("heap subcommand")),
+    }
+    Ok(())
+  }
+
+  fn fault_help(&self) {
+    println!("Fault subcommands (triggers halt the kernel)");
+    Command::print_list(Self::FAULT_COMMANDS);
+  }
+
+  #[cfg(feature = "rpi3")]
+  fn watchdog_help(&self) {
+    println!("Watchdog subcommands");
+    Command::print_list(Self::WATCHDOG_COMMANDS);
+  }
+
+  fn fault(&mut self, args: &mut Args<'_>) -> CommandResult<()> {
+    let name = args.next().unwrap_or("breakpoint");
+    let command = Command::find(Self::FAULT_COMMANDS, name)
+      .ok_or(CommandError::InvalidArgument("fault subcommand"))?;
+    command.run(self, args)
   }
 
   fn uptime(&self) {
@@ -454,13 +548,17 @@ impl<'a> Shell<'a> {
     #[cfg(feature = "qemu-virt")]
     {
       use crate::drivers::psci;
+      use sentinel_bitops::BitField;
+
+      const VERSION_MAJOR: BitField = BitField::new(16, 16);
+      const VERSION_MINOR: BitField = BitField::new(0, 16);
 
       match psci::version() {
         Ok(version) => println!(
           "Power management: {} v{}.{}",
           platform::POWER_MANAGEMENT,
-          version >> 16,
-          version & 0xFFFF
+          version.get_field::<{ VERSION_MAJOR.offset }, { VERSION_MAJOR.width }>(),
+          version.get_field::<{ VERSION_MINOR.offset }, { VERSION_MINOR.width }>()
         ),
         Err(result) => println!(
           "Power management: {} (version unavailable, PSCI_VERSION returned {result})",
@@ -469,6 +567,49 @@ impl<'a> Shell<'a> {
       }
     }
   }
+}
+
+fn print_heap_stats() {
+  let stats = heap::stats();
+
+  println!("Kernel heap");
+  for (label, bytes) in [
+    ("Capacity", stats.capacity),
+    ("Allocated", stats.allocated_bytes),
+    ("Available", stats.free_bytes),
+    ("Largest free block", stats.largest_free_block),
+  ] {
+    println!("  {label:<24}{}", ByteSize(bytes as u64));
+  }
+  println!("  {:<24}{}", "Free blocks", stats.free_blocks);
+  if stats.free_bytes == 0 {
+    println!("  External fragmentation undefined (no free memory)");
+  } else {
+    let fragmented = stats.free_bytes - stats.largest_free_block;
+    let tenths = fragmented as u128 * 1_000 / stats.free_bytes as u128;
+    println!("  External fragmentation {}.{}%", tenths / 10, tenths % 10);
+  }
+}
+
+fn exercise_heap() -> Result<(), &'static str> {
+  let cases = [(128, 0x5a_u8), (512, 0xa5), (256, 0x3c)];
+  let mut buffers = [Vec::new(), Vec::new(), Vec::new()];
+  for (buffer, (size, pattern)) in buffers.iter_mut().zip(cases) {
+    buffer
+      .try_reserve_exact(size)
+      .map_err(|_| "could not allocate test buffers")?;
+    buffer.resize(size, pattern);
+  }
+
+  for (buffer, (_, pattern)) in buffers.iter().zip(cases) {
+    if black_box(buffer.as_slice())
+      .iter()
+      .any(|&byte| byte != pattern)
+    {
+      return Err("test buffer contents changed");
+    }
+  }
+  Ok(())
 }
 
 fn print_fp_support(label: &str, support: FpSupport) {

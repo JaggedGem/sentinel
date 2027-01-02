@@ -1,3 +1,8 @@
+# Build the serial bootloader installed on the Pi boot partition.
+#
+# References
+# - [Build contract](../../README.md#install-the-chainloader-on-the-sd-card-once)
+
 [package]
 name = "sentinel-chainloader"
 version.workspace = true
@@ -9,3 +14,8 @@ test = false
 bench = false
 
 [dependencies]
+sentinel-bitops.workspace = true
+sentinel-layout.workspace = true
+
+[build-dependencies]
+sentinel-layout.workspace = true

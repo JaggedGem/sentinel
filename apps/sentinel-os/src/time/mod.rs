@@ -1,3 +1,10 @@
+//! Convert between durations and architectural counter ticks. Uptime is relative to clock
+//! construction. Deadlines use absolute counter values.
+//!
+//! References
+//! - [Counter frequency and reads](../arch/aarch64/timer.rs#L20)
+//! - [Timed waits](../sync/wait.rs#L96)
+
 pub mod alarm;
 
 use core::hint::spin_loop;
@@ -44,6 +51,7 @@ impl Clock {
     Duration::new(seconds, nanos as u32)
   }
 
+  /// Round up so a fractional tick never shortens a requested delay.
   pub fn duration_to_ticks(&self, duration: Duration) -> u64 {
     let ticks = duration
       .as_nanos()
@@ -54,7 +62,7 @@ impl Clock {
     u64::try_from(ticks).expect("Duration too large")
   }
 
-  #[allow(dead_code, reason = "available for hardware delays")]
+  #[expect(dead_code, reason = "Provides busy-wait delays for hardware drivers")]
   pub fn delay(&self, duration: Duration) {
     let start = timer::counter();
     let ticks = self.duration_to_ticks(duration);

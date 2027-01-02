@@ -1,3 +1,9 @@
+//! Consume whitespace-separated command arguments. Call finish after the last expected
+//! argument to reject trailing input.
+//!
+//! References
+//! - [Argument errors](error.rs#L7)
+
 use core::str::{FromStr, SplitAsciiWhitespace};
 
 use super::error::{CommandError, CommandResult};

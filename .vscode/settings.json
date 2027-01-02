@@ -1,3 +1,8 @@
+// Analyze the Raspberry Pi kernel and chainloader together.
+//
+// References
+// - [Platform feature selection](../apps/sentinel-os/Cargo.toml#L23)
+
 {
   "rust-analyzer.cargo.features": ["sentinel-os/rpi3"],
   "rust-analyzer.cargo.noDefaultFeatures": true,
